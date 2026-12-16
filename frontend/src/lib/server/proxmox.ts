@@ -1,18 +1,11 @@
 import type { ContainerDetailDto, NodeOverviewDto } from '#lib/types.js';
 
-/**
- * Réponse du backend : les données, ou le message d'erreur avec le code HTTP
- * (`status: null` si le backend n'a pas répondu). Compatible avec ServiceStatusDto.
- */
 export type BackendResult<T> =
 	{ online: true; data: T } | { online: false; error: string; status: number | null };
 
-// Le backend fait 3 appels Proxmox de 5 s max chacun, en parallèle : on lui laisse un peu de marge
 const OVERVIEW_TIMEOUT_MS = 8_000;
-// Fiche d'un conteneur : la liste des conteneurs, puis 3 appels en parallèle
 const CONTAINER_TIMEOUT_MS = 12_000;
 
-/** Vue du nœud Proxmox. Ne lève jamais d'erreur, pour que la page reste affichable. */
 export function getProxmoxOverview(
 	fetch: typeof globalThis.fetch,
 	apiUrl: string
@@ -20,7 +13,6 @@ export function getProxmoxOverview(
 	return requestBackend(fetch, `${apiUrl}/api/proxmox/overview`, OVERVIEW_TIMEOUT_MS);
 }
 
-/** Fiche d'un conteneur. Un conteneur inconnu donne `{ online: false, status: 404 }`. */
 export function getContainerDetail(
 	fetch: typeof globalThis.fetch,
 	apiUrl: string,

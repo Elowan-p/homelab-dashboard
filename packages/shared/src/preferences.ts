@@ -4,5 +4,4 @@ export interface DashboardPrefsDto {
   theme: 'light' | 'dark';
 }
 
-// Mise à jour partielle : on n'envoie que les champs modifiés
 export type UpdateDashboardPrefsDto = Partial<DashboardPrefsDto>;
