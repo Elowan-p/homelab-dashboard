@@ -1,12 +1,14 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 
 export const variables = defineEnvVars({
-	DATABASE_URL: { description: 'The database connection string.' },
-	ORIGIN: {
-		description: 'The app origin (base URL), e.g. `http://localhost:5173`.'
-	},
-	BETTER_AUTH_SECRET: {
-		description:
-			'Secret used to sign tokens. For production use 32 characters generated with high entropy. See [Better Auth installation](https://www.better-auth.com/docs/installation).'
+	API_URL: {
+		description: 'URL du backend NestJS, ex. `http://localhost:3000`.',
+		// Refuse une URL invalide au démarrage plutôt qu'à la première requête
+		schema: (value?: string) => {
+			if (!value || !URL.canParse(value)) {
+				throw new Error(`API_URL doit être une URL complète, ex. http://localhost:3000`);
+			}
+			return value.replace(/\/+$/, '');
+		}
 	}
 });

@@ -1,0 +1,5 @@
+{
+  "name": "homelab-dashboard",
+  "private": true,
+  "workspaces": ["packages/*", "backend", "frontend"]
+}
