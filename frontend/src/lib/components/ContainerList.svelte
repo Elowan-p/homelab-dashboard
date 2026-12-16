@@ -1,24 +1,26 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { ContainerSummaryDto } from '#lib/types.js';
 	import { formatBytes, formatPercent, formatUptime, usageRatio } from '#lib/format.js';
 	import ContainerBadge from './ContainerBadge.svelte';
 	import UsageBar from './UsageBar.svelte';
 
-	let { containers }: { containers: ContainerSummaryDto[] } = $props();
+	let { containers, title = 'Conteneurs' }: { containers: ContainerSummaryDto[]; title?: string } =
+		$props();
 
 	const runningCount = $derived(containers.filter((c) => c.running).length);
 </script>
 
 <section class="card" aria-labelledby="containers-title">
 	<header>
-		<h2 id="containers-title">Conteneurs</h2>
+		<h2 id="containers-title" class="card-title">{title}</h2>
 		{#if containers.length > 0}
-			<p class="count">{runningCount} / {containers.length} en marche</p>
+			<p class="count muted">{runningCount} / {containers.length} en marche</p>
 		{/if}
 	</header>
 
 	{#if containers.length === 0}
-		<p class="empty">
+		<p class="muted">
 			Aucun conteneur visible. Si le nœud en héberge, vérifiez que le token Proxmox a bien le rôle
 			<code>PVEAuditor</code>.
 		</p>
@@ -37,8 +39,12 @@
 				<tbody>
 					{#each containers as container (container.id)}
 						<tr class={{ stopped: !container.running }}>
-							<td class="name"><ContainerBadge {container} /></td>
-							<td class="id num mono">{container.id}</td>
+							<td class="name">
+								<a href={resolve('/conteneurs/[id=integer]', { id: container.id })}>
+									<ContainerBadge {container} />
+								</a>
+							</td>
+							<td class="id num mono muted">{container.id}</td>
 							{#if container.running}
 								<td class="metric" data-label="CPU">
 									<UsageBar
@@ -73,63 +79,39 @@
 </section>
 
 <style>
-	.card {
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		padding: 1.25rem;
-		display: grid;
-		gap: 1rem;
-		min-width: 0;
-	}
-
 	header {
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
-		gap: 1rem;
-	}
-	h2 {
-		font-size: 1.125rem;
+		gap: var(--space-4);
 	}
 	.count {
-		margin: 0;
-		color: var(--muted);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		font-variant-numeric: tabular-nums;
-	}
-
-	.empty {
-		margin: 0;
-		color: var(--muted);
-	}
-	code {
-		font-family: var(--mono);
-		font-size: 0.875em;
 	}
 
 	.scroll {
 		overflow-x: auto;
-		margin-inline: -0.5rem;
+		margin-inline: calc(-1 * var(--space-2));
 	}
 
 	table {
 		width: 100%;
 		border-collapse: collapse;
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 	}
 	th {
 		text-align: left;
 		font-weight: 500;
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 		text-transform: uppercase;
 		letter-spacing: 0.05em;
 		color: var(--muted);
-		padding: 0 0.5rem 0.5rem;
+		padding: 0 var(--space-2) var(--space-2);
 		white-space: nowrap;
 	}
 	td {
-		padding: 0.6rem 0.5rem;
+		padding: var(--space-2) var(--space-2);
 		border-top: 1px solid var(--border);
 		vertical-align: middle;
 		white-space: nowrap;
@@ -141,16 +123,22 @@
 		min-width: 9rem;
 	}
 
+	/* Le nom ouvre la fiche du conteneur */
+	td.name a {
+		display: flex;
+		min-width: 0;
+		color: inherit;
+		text-decoration: none;
+		border-radius: var(--radius-sm);
+	}
+	td.name a:hover :global(.name) {
+		color: var(--accent);
+		text-decoration: underline;
+	}
+
 	.num {
 		text-align: right;
 		font-variant-numeric: tabular-nums;
-	}
-	.mono {
-		font-family: var(--mono);
-		color: var(--muted);
-	}
-	.muted {
-		color: var(--muted);
 	}
 	tr.stopped td {
 		background: color-mix(in srgb, var(--surface-2) 60%, transparent);
@@ -175,8 +163,8 @@
 		tr {
 			display: grid;
 			grid-template-columns: minmax(0, 1fr) auto;
-			gap: 0.45rem 0.75rem;
-			padding: 0.75rem 0;
+			gap: var(--space-2) var(--space-3);
+			padding: var(--space-3) 0;
 			border-top: 1px solid var(--border);
 		}
 		tr.stopped {
@@ -207,7 +195,7 @@
 		}
 		td[data-label]::before {
 			content: attr(data-label);
-			font-size: 0.75rem;
+			font-size: var(--text-xs);
 			color: var(--muted);
 		}
 	}

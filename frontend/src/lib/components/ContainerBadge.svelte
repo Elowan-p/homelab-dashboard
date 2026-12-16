@@ -14,14 +14,14 @@
 	.badge {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		min-width: 0;
 	}
 
 	.dot {
 		flex: none;
-		width: 0.5rem;
-		height: 0.5rem;
+		width: var(--space-2);
+		height: var(--space-2);
 		border-radius: 50%;
 		background: var(--muted);
 	}

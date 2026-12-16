@@ -1,15 +1,22 @@
 import {
   Injectable,
   Logger,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Agent, fetch } from 'undici';
-import type { NodeOverviewDto } from '@homelab/shared';
+import type { ContainerDetailDto, NodeOverviewDto } from '@homelab/shared';
 import type { Env } from '../config/env.js';
-import { presentNodeOverview } from './proxmox.presenter.js';
+import {
+  presentContainerDetail,
+  presentNodeOverview,
+} from './proxmox.presenter.js';
 import type {
   PveLxc,
+  PveLxcConfig,
+  PveLxcInterface,
+  PveLxcStatus,
   PveNodeStatus,
   PveResponse,
   PveStorage,
@@ -40,6 +47,31 @@ export class ProxmoxService {
     ]);
 
     return presentNodeOverview(this.node, status, lxcs, storages);
+  }
+
+  async getContainer(id: number): Promise<ContainerDetailDto> {
+    const base = `/nodes/${this.node}/lxc`;
+    // Proxmox répond 500 (et non 404) pour un vmid inconnu : on vérifie d'abord la liste des conteneurs du nœud
+    const lxcs = await this.get<PveLxc[]>(base);
+    const summary = lxcs.find((lxc) => Number(lxc.vmid) === id);
+    if (!summary) {
+      throw new NotFoundException(
+        `Conteneur ${id} introuvable sur le nœud ${this.node}`,
+      );
+    }
+
+    const [status, config, interfaces] = await Promise.all([
+      this.get<PveLxcStatus>(`${base}/${id}/status/current`),
+      this.get<PveLxcConfig>(`${base}/${id}/config`),
+      // Les interfaces ne se lisent que sur un conteneur en marche ; leur échec ne bloque pas la fiche
+      summary.status === 'running'
+        ? this.get<PveLxcInterface[]>(`${base}/${id}/interfaces`).catch(
+            () => null,
+          )
+        : Promise.resolve(null),
+    ]);
+
+    return presentContainerDetail(status, config, interfaces);
   }
 
   private async get<T>(path: string): Promise<T> {

@@ -24,8 +24,8 @@ describe('validateEnv', () => {
   });
 
   it('liste les variables obligatoires manquantes', () => {
-    expect(() => validateEnv({ PROXMOX_URL: 'https://pve.local:8006' })).toThrow(
-      'PROXMOX_NODE, PROXMOX_TOKEN_ID, PROXMOX_TOKEN_SECRET',
-    );
+    expect(() =>
+      validateEnv({ PROXMOX_URL: 'https://pve.local:8006' }),
+    ).toThrow('PROXMOX_NODE, PROXMOX_TOKEN_ID, PROXMOX_TOKEN_SECRET');
   });
 });

@@ -1,5 +1,5 @@
-import { Controller, Get } from '@nestjs/common';
-import type { NodeOverviewDto } from '@homelab/shared';
+import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
+import type { ContainerDetailDto, NodeOverviewDto } from '@homelab/shared';
 import { ProxmoxService } from './proxmox.service.js';
 
 @Controller('proxmox')
@@ -9,5 +9,12 @@ export class ProxmoxController {
   @Get('overview')
   getOverview(): Promise<NodeOverviewDto> {
     return this.proxmox.getOverview();
+  }
+
+  @Get('containers/:id')
+  getContainer(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ContainerDetailDto> {
+    return this.proxmox.getContainer(id);
   }
 }

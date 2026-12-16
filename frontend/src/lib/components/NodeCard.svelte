@@ -10,7 +10,7 @@
 	<header>
 		<div>
 			<p class="kicker">Nœud Proxmox</p>
-			<h2 id="node-title">{node.name}</h2>
+			<h2 id="node-title" class="mono">{node.name}</h2>
 		</div>
 		<p class="uptime">
 			<span class="muted">En ligne depuis</span>
@@ -34,12 +34,7 @@
 
 <style>
 	.card {
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		padding: 1.25rem;
-		display: grid;
-		gap: 1.25rem;
+		gap: var(--space-5);
 	}
 
 	header {
@@ -47,33 +42,21 @@
 		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: flex-end;
-		gap: 0.5rem 1rem;
+		gap: var(--space-2) var(--space-4);
 	}
-
 	.kicker {
-		margin: 0 0 0.2rem;
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--muted);
+		margin-bottom: var(--space-1);
 	}
-
 	h2 {
-		font-size: 1.5rem;
-		font-family: var(--mono);
+		font-size: var(--text-xl);
 	}
-
 	.uptime {
-		margin: 0;
 		font-variant-numeric: tabular-nums;
-	}
-	.muted {
-		color: var(--muted);
 	}
 
 	.meters {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-		gap: 1rem 2rem;
+		gap: var(--space-4) var(--space-8);
 	}
 </style>

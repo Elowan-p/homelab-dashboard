@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NodeOverviewDto } from '#lib/types.js';
-import { getProxmoxOverview } from './proxmox.js';
+import { getContainerDetail, getProxmoxOverview } from './proxmox.js';
 
 const API = 'http://backend.test';
 
@@ -14,6 +14,10 @@ const overview: NodeOverviewDto = {
 };
 
 const fetchReturning = (res: Response) => vi.fn<typeof fetch>().mockResolvedValue(res);
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 describe('getProxmoxOverview', () => {
 	it('appelle la route du backend et renvoie les données', async () => {
@@ -31,7 +35,8 @@ describe('getProxmoxOverview', () => {
 
 		expect(await getProxmoxOverview(fetchMock, API)).toEqual({
 			online: false,
-			error: 'Proxmox injoignable'
+			error: 'Proxmox injoignable',
+			status: 503
 		});
 	});
 
@@ -40,7 +45,8 @@ describe('getProxmoxOverview', () => {
 
 		expect(await getProxmoxOverview(fetchMock, API)).toEqual({
 			online: false,
-			error: 'Erreur 502 du backend'
+			error: 'Erreur 502 du backend',
+			status: 502
 		});
 	});
 
@@ -50,7 +56,44 @@ describe('getProxmoxOverview', () => {
 
 		expect(await getProxmoxOverview(fetchMock, API)).toEqual({
 			online: false,
-			error: 'Backend injoignable'
+			error: 'Backend injoignable',
+			status: null
+		});
+	});
+});
+
+describe('getContainerDetail', () => {
+	it('appelle la route du conteneur demandé', async () => {
+		const fetchMock = fetchReturning(Response.json({ id: 105 }));
+
+		await getContainerDetail(fetchMock, API, 105);
+
+		expect(fetchMock).toHaveBeenCalledWith(
+			`${API}/api/proxmox/containers/105`,
+			expect.objectContaining({ signal: expect.any(AbortSignal) as AbortSignal })
+		);
+	});
+
+	it('garde le code 404 pour que la page puisse afficher « introuvable »', async () => {
+		const body = { statusCode: 404, message: 'Conteneur 999 introuvable sur le nœud pve' };
+		const fetchMock = fetchReturning(Response.json(body, { status: 404 }));
+
+		expect(await getContainerDetail(fetchMock, API, 999)).toEqual({
+			online: false,
+			error: 'Conteneur 999 introuvable sur le nœud pve',
+			status: 404
+		});
+	});
+
+	it('distingue un backend qui ne répond pas d’un backend injoignable', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const timeout = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+		const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(timeout);
+
+		expect(await getContainerDetail(fetchMock, API, 105)).toEqual({
+			online: false,
+			error: 'Le backend ne répond pas',
+			status: null
 		});
 	});
 });

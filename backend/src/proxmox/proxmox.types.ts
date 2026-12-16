@@ -26,3 +26,46 @@ export interface PveStorage {
   used?: number;
   total?: number;
 }
+
+// GET /nodes/{node}/lxc/{vmid}/status/current
+export interface PveLxcStatus extends PveLxc {
+  cpus?: number;
+  swap?: number;
+  maxswap?: number;
+  disk?: number;
+  maxdisk?: number;
+  netin?: number;
+  netout?: number;
+}
+
+// GET /nodes/{node}/lxc/{vmid}/config
+// Les disques (rootfs, mpN) et interfaces (netN) sont des chaînes « clé=valeur,clé=valeur »
+export interface PveLxcConfig {
+  hostname?: string;
+  ostype?: string;
+  arch?: string;
+  cores?: number;
+  unprivileged?: 0 | 1;
+  onboot?: 0 | 1;
+  features?: string;
+  tags?: string;
+  nameserver?: string;
+  searchdomain?: string;
+  description?: string;
+  rootfs?: string;
+  [key: string]: string | number | undefined;
+}
+
+// GET /nodes/{node}/lxc/{vmid}/interfaces (conteneur en marche uniquement)
+export interface PveLxcInterface {
+  name: string;
+  hwaddr?: string;
+  inet?: string;
+  inet6?: string;
+  // Versions récentes de Proxmox : toutes les adresses, pas seulement la première de chaque famille
+  'ip-addresses'?: {
+    'ip-address': string;
+    'ip-address-type': string;
+    prefix?: number;
+  }[];
+}

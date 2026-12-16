@@ -45,7 +45,7 @@
 	.usage {
 		--level: var(--ok);
 		display: grid;
-		gap: 0.35rem;
+		gap: var(--space-1);
 	}
 	.usage.warn {
 		--level: var(--warn);
@@ -57,8 +57,8 @@
 	.legend {
 		display: flex;
 		justify-content: space-between;
-		gap: 0.5rem;
-		font-size: 0.875rem;
+		gap: var(--space-2);
+		font-size: var(--text-sm);
 	}
 	.label {
 		color: var(--muted);
@@ -69,8 +69,8 @@
 	}
 
 	.track {
-		height: 0.5rem;
-		border-radius: 999px;
+		height: var(--space-2);
+		border-radius: var(--radius-pill);
 		background: var(--track);
 		overflow: hidden;
 	}
