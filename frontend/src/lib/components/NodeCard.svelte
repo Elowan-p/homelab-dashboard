@@ -6,7 +6,6 @@
 
 	interface Props {
 		node: NodeHeaderDto;
-		/** CPU de la dernière heure, sous la jauge ; absent ou null : pas de courbe */
 		cpuHistory?: SparklinePointDto[] | null;
 	}
 

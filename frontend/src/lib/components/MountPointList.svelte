@@ -4,7 +4,6 @@
 
 	let { mountPoints }: { mountPoints: MountPointDto[] } = $props();
 
-	// « Disque racine · 770 Go », « mp0 »
 	const meta = (mount: MountPointDto) =>
 		[
 			mount.key === 'rootfs' ? 'Disque racine' : mount.key,

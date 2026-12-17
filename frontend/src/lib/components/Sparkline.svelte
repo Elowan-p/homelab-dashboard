@@ -5,7 +5,6 @@
 
 	interface Props {
 		points: SparklinePointDto[];
-		/** Début du nom lu par les lecteurs d'écran, ex. « CPU de jellyfin sur la dernière heure » */
 		label: string;
 	}
 
@@ -13,7 +12,6 @@
 
 	const times = $derived(points.map((p) => p.time));
 	const values = $derived(points.map((p) => p.cpuPercent));
-	// Même règle que le graphique de la fiche : axe resserré sur la charge réelle, plafonné à 100 %
 	const yMax = $derived(Math.min(100, niceCeiling(Math.max(1, ...values))));
 	const paths = $derived(
 		plotPaths(times, values, { start: times[0] ?? 0, end: times.at(-1) ?? 0, yMax })

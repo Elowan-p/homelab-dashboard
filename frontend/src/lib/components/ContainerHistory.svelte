@@ -7,11 +7,9 @@
 	import MetricChart from './MetricChart.svelte';
 
 	interface Props {
-		/** Id du conteneur, pour les liens du sélecteur de période */
 		id: number;
 		metrics: ServiceStatusDto<MetricPointDto[]>;
 		timeframe: MetricsTimeframe;
-		/** Heure du chargement (ms) : le bord droit des graphiques */
 		fetchedAt: number;
 	}
 
@@ -20,10 +18,8 @@
 	const period = $derived(PERIODS.find((p) => p.timeframe === timeframe) ?? PERIODS[0]);
 
 	const all = $derived(metrics.online ? metrics.data : []);
-	// Une horloge Proxmox en avance ne doit pas faire sortir les derniers points du cadre
 	const end = $derived(Math.max(fetchedAt, all.at(-1)?.time ?? 0));
 	const start = $derived(end - period.durationMs);
-	// Proxmox renvoie un peu plus que la période (70 intervalles) : on s'en tient à la période affichée
 	const points = $derived(all.filter((p) => p.time >= start));
 
 	const times = $derived(points.map((p) => p.time));
@@ -32,14 +28,11 @@
 	const netIn = $derived(points.map((p) => p.netInBytesPerSecond));
 	const netOut = $derived(points.map((p) => p.netOutBytesPerSecond));
 
-	// Axe CPU resserré sur la charge réelle (un conteneur passe souvent sa vie sous 5 %), sans dépasser 100 %
 	const cpuMax = $derived(Math.min(100, niceCeiling(Math.max(1, ...cpu))));
-	// Axe mémoire jusqu'à la mémoire allouée : la marge restante se lit d'un coup d'œil
 	const memTotal = $derived(Math.max(0, ...points.map((p) => p.memory.totalBytes)));
 	const memMax = $derived(memTotal > 0 ? memTotal : niceBytesCeiling(Math.max(0, ...memUsed)));
 	const netMax = $derived(niceBytesCeiling(Math.max(1024, ...netIn, ...netOut)));
 
-	// Changement de période en cours : les graphiques restent en place, estompés, jusqu'aux nouvelles mesures
 	const loading = $derived(navigating.to?.url.pathname === page.url.pathname);
 </script>
 
@@ -121,7 +114,6 @@
 		font-weight: 400;
 	}
 
-	/* Sélecteur segmenté : des liens, pour une période partageable et un fonctionnement sans JavaScript */
 	.periods {
 		list-style: none;
 		margin: 0;

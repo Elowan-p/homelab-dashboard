@@ -18,19 +18,13 @@ export type BackendResult<T> =
 
 const OVERVIEW_TIMEOUT_MS = 8_000;
 const CONTAINER_TIMEOUT_MS = 12_000;
-// Le backend fait deux appels à Proxmox (liste puis action), chacun limité à 5 s
 const ACTION_TIMEOUT_MS = 12_000;
 const TASK_TIMEOUT_MS = 8_000;
-// Comme une action : liste des conteneurs puis écriture de la config
 const CONFIG_TIMEOUT_MS = 12_000;
-// Conteneur : liste puis historique, deux appels à Proxmox ; nœud : un seul
 const CONTAINER_METRICS_TIMEOUT_MS = 12_000;
 const NODE_METRICS_TIMEOUT_MS = 8_000;
-// Un appel à Proxmox (smartctl sur chaque disque), limité à 5 s côté backend
 const DISKS_TIMEOUT_MS = 8_000;
-// Deux appels à Proxmox en parallèle : état du nœud et configuration
 const STORAGES_TIMEOUT_MS = 8_000;
-// Le hash scrypt prend environ 0,3 s côté backend
 const LOGIN_TIMEOUT_MS = 8_000;
 
 export function getProxmoxOverview(
@@ -105,7 +99,6 @@ export function runContainerAction(
 	);
 }
 
-// Le corps ne contient que les champs modifiés : il est construit ici, côté serveur SvelteKit
 export function updateContainerConfig(
 	fetch: typeof globalThis.fetch,
 	apiUrl: string,
@@ -124,7 +117,6 @@ export function getTaskStatus(
 	apiUrl: string,
 	taskId: string
 ): Promise<BackendResult<TaskStatusDto>> {
-	// L'UPID contient des « : » (et parfois un « @ ») : on l'encode pour qu'il tienne dans un seul segment d'URL
 	return requestBackend(
 		fetch,
 		`${apiUrl}/api/proxmox/tasks/${encodeURIComponent(taskId)}`,
@@ -132,7 +124,6 @@ export function getTaskStatus(
 	);
 }
 
-// Le seul appel qui part sans jeton : un 401 y veut dire « mauvais identifiants », pas « session expirée »
 export function login(
 	fetch: typeof globalThis.fetch,
 	apiUrl: string,
@@ -153,7 +144,6 @@ async function requestBackend<T>(
 	init: RequestInit = {}
 ): Promise<BackendResult<T>> {
 	const result = await fetchBackend<T>(fetch, url, timeoutMs, init);
-	// Jeton refusé par le backend : handleFetch a effacé le cookie, on renvoie vers la connexion
 	if (!result.online && result.status === 401) redirect(303, '/connexion');
 	return result;
 }
@@ -169,7 +159,6 @@ async function fetchBackend<T>(
 		if (!res.ok) {
 			return { online: false, error: await readErrorMessage(res), status: res.status };
 		}
-		// 204 : réussite sans corps à lire
 		if (res.status === 204) return { online: true, data: undefined as T };
 		return { online: true, data: (await res.json()) as T };
 	} catch (err) {
@@ -183,13 +172,7 @@ async function fetchBackend<T>(
 	}
 }
 
-// Les erreurs Nest ont la forme { statusCode, message, error } ; on garde le message s'il existe
 async function readErrorMessage(res: Response): Promise<string> {
-	try {
-		const body = (await res.json()) as { message?: unknown };
-		if (typeof body.message === 'string') return body.message;
-	} catch {
-		// Corps vide ou non JSON : on retombe sur le code HTTP
-	}
-	return `Erreur ${res.status} du backend`;
+	const body = (await res.json().catch(() => null)) as { message?: unknown } | null;
+	return typeof body?.message === 'string' ? body.message : `Erreur ${res.status} du backend`;
 }

@@ -37,7 +37,6 @@ const overview: NodeOverviewDto = {
 describe('Proxmox (e2e)', () => {
   let app: INestApplication<App>;
   let api: Awaited<ReturnType<typeof signedInAgent>>;
-  // Le service est remplacé : on teste la route telle que le front la voit, sans appeler Proxmox
   const proxmox = {
     getOverview: vi.fn<() => Promise<NodeOverviewDto>>(),
     getContainer: vi.fn<(id: number) => Promise<ContainerDetailDto>>(),

@@ -22,7 +22,6 @@ describe('waitForTask', () => {
 	});
 
 	it('s’arrête quand la session a expiré en cours de suivi', async () => {
-		// fetch a suivi la redirection du serveur vers la page de connexion
 		const loginPage = new Response('<html></html>', { status: 200 });
 		Object.defineProperty(loginPage, 'redirected', { value: true });
 

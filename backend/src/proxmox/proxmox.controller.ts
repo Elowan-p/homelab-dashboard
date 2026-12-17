@@ -30,7 +30,6 @@ import {
 import { updateContainerConfigSchema } from './container-config.schema.js';
 import { ProxmoxService } from './proxmox.service.js';
 
-// ParseEnumPipe attend un objet { clé: valeur } : on le construit depuis la liste partagée
 const CONTAINER_ACTION_ENUM = Object.fromEntries(
   CONTAINER_ACTIONS.map((action) => [action, action]),
 );
@@ -52,7 +51,6 @@ const parseTimeframe = new ParseEnumPipe(
   },
 );
 
-// Sans ?timeframe, l'historique de la dernière heure
 const defaultTimeframe = new DefaultValuePipe<MetricsTimeframe>('hour');
 
 @Controller('proxmox')
@@ -98,7 +96,6 @@ export class ProxmoxController {
     return this.proxmox.getNodeMetrics(timeframe);
   }
 
-  // 202 : Proxmox a accepté l'action, son résultat se suit avec GET /tasks/:taskId
   @Post('containers/:id/actions')
   @HttpCode(HttpStatus.ACCEPTED)
   runAction(
@@ -108,7 +105,6 @@ export class ProxmoxController {
     return this.proxmox.runAction(id, action);
   }
 
-  // 204 : Proxmox applique la config sans tâche de fond ; le client relit la fiche pour voir le résultat
   @Put('containers/:id/config')
   @HttpCode(HttpStatus.NO_CONTENT)
   updateConfig(
@@ -119,7 +115,6 @@ export class ProxmoxController {
     return this.proxmox.updateConfig(id, update);
   }
 
-  // L'UPID contient des « : » : le client l'encode (encodeURIComponent), Express le décode
   @Get('tasks/:taskId')
   getTask(@Param('taskId') taskId: string): Promise<TaskStatusDto> {
     return this.proxmox.getTask(taskId);

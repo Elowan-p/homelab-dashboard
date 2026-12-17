@@ -9,7 +9,6 @@ export interface LoginResponseDto {
   username: string;
 }
 
-// GET /api/auth/me
 export interface CurrentUserDto {
   username: string;
 }

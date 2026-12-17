@@ -8,7 +8,6 @@ import { configureApp } from '../src/app.setup.js';
 import { LOGIN_ATTEMPTS_PER_MINUTE } from '../src/auth/auth.module.js';
 import { ProxmoxService } from '../src/proxmox/proxmox.service.js';
 
-// Identifiants de vitest.config.e2e.ts
 const USERNAME = 'admin';
 const PASSWORD = 'e2e-password';
 
@@ -16,10 +15,8 @@ describe('Authentification (e2e)', () => {
   let app: INestApplication<App>;
   const proxmox = { getOverview: vi.fn() };
 
-  // Une app neuve par test : le compteur du rate limit repart de zéro
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      // Même coût que le hash de test : sinon verify() le compense jusqu'au coût par défaut (~0,3 s)
       .overrideProvider(PasswordHasher)
       .useValue(new PasswordHasher({ logN: 10 }))
       .overrideProvider(ProxmoxService)
@@ -86,7 +83,6 @@ describe('Authentification (e2e)', () => {
     for (let i = 0; i < LOGIN_ATTEMPTS_PER_MINUTE; i++) {
       await login(USERNAME, 'pas-le-bon').expect(401);
     }
-    // Même le bon mot de passe est refusé tant que la minute n'est pas écoulée
     await login(USERNAME, PASSWORD).expect(429);
   });
 });

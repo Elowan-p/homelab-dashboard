@@ -2,7 +2,6 @@
 	import { dismiss, notifications } from '#lib/notifications.svelte.js';
 </script>
 
-<!-- Toujours présente dans la page : un lecteur d'écran n'annonce que ce qui s'ajoute à une zone déjà là -->
 <div class="toasts" aria-live="polite">
 	{#each notifications as notification (notification.id)}
 		<div class={['toast', notification.kind]}>

@@ -1,4 +1,3 @@
-// Sous $lib/server : SvelteKit interdit de l'importer côté navigateur, le Partial envoyé au backend reste donc sur le serveur
 import type {
 	ContainerConfigDto,
 	EditableContainerConfigDto,
@@ -18,7 +17,6 @@ export function editableConfig(config: ContainerConfigDto): EditableContainerCon
 	return { cores, memoryMb, swapMb, onBoot, description };
 }
 
-// Seuls les champs qui diffèrent de la config actuelle : un champ non touché n'est jamais réécrit
 export function diffConfig(
 	current: EditableContainerConfigDto,
 	next: EditableContainerConfigDto
@@ -42,8 +40,6 @@ const integerField = (raw: FormDataEntryValue | null): number | null | undefined
 	return /^\d+$/.test(text) ? Number(text) : undefined;
 };
 
-// Les limites sont vérifiées par le backend ; ici, seulement la forme des valeurs.
-// Le navigateur envoie les retours à la ligne d'un textarea en CRLF : ramenés en LF pour comparer avec Proxmox.
 export function parseConfigForm(form: FormData): ParsedConfigForm {
 	const cores = integerField(form.get('cores'));
 	const memoryMb = integerField(form.get('memoryMb'));

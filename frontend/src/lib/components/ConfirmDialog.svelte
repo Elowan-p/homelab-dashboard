@@ -1,7 +1,4 @@
 <script lang="ts">
-	// Boîte de confirmation native : showModal() bloque le reste de la page, Échap annule.
-	// Usage : <ConfirmDialog bind:this={dialog} /> puis `if (await dialog.ask(...))`.
-
 	let dialog = $state<HTMLDialogElement>();
 	let title = $state('');
 	let message = $state('');
@@ -20,7 +17,6 @@
 		return new Promise((resolve) => (settle = resolve));
 	}
 
-	// <form method="dialog"> ferme la boîte avec la valeur du bouton cliqué ; Échap la ferme sans valeur
 	function onclose() {
 		settle?.(dialog?.returnValue === 'confirm');
 		settle = undefined;
@@ -31,7 +27,6 @@
 	<form method="dialog">
 		<h2 id="confirm-title">{title}</h2>
 		<p>{message}</p>
-		<!-- Annuler en premier : c'est lui qui reçoit le focus à l'ouverture -->
 		<div class="buttons">
 			<button value="cancel">Annuler</button>
 			<button value="confirm" class="danger">{confirmLabel}</button>

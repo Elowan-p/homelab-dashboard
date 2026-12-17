@@ -10,7 +10,6 @@
 		<h2 id="storage-alert-title" class="visually-hidden">Alertes de stockage</h2>
 		<ul>
 			{#each alerts as alert (alert.name)}
-				<!-- Un stockage avec un chemin est un dossier monté : inactif, c'est qu'il n'est plus monté -->
 				<li>
 					<strong class="mono">{alert.name}</strong>
 					{alert.path ? 'démonté' : 'inactif'}

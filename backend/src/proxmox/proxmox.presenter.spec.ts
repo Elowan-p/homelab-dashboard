@@ -133,7 +133,6 @@ describe('parseSize', () => {
 });
 
 describe('presentContainerDetail', () => {
-  // Réponses Proxmox réelles, simplifiées, pour Jellyfin en marche avec le disque STOREX monté
   const runningStatus: PveLxcStatus = {
     vmid: 105,
     name: 'jellyfin',

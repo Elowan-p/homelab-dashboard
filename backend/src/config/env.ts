@@ -5,13 +5,10 @@ export interface Env {
   PROXMOX_TOKEN_ID: string;
   PROXMOX_TOKEN_SECRET: string;
   PROXMOX_INSECURE_TLS: boolean;
-  // Conteneurs sur lesquels le dashboard refuse d'agir, à commencer par le sien
   PROTECTED_VMIDS: number[];
-  // Compte unique du dashboard : `npm run auth:setup` produit le hash et le secret
   AUTH_USERNAME: string;
   AUTH_PASSWORD_HASH: string;
   AUTH_JWT_SECRET: string;
-  // Durée de validité d'une connexion, ex. « 12h » ou « 7d »
   AUTH_SESSION_TTL: string;
 }
 
@@ -25,7 +22,6 @@ const REQUIRED = [
   'AUTH_JWT_SECRET',
 ] as const;
 
-// HS256 exige au moins 32 octets de secret
 const MIN_JWT_SECRET_BYTES = 32;
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -50,7 +46,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   };
 }
 
-// Un mot de passe en clair à la place du hash ne doit pas passer inaperçu
 function parsePasswordHash(raw: unknown): string {
   const hash = String(raw).trim();
   if (!hash.startsWith('$scrypt$')) {
@@ -71,7 +66,6 @@ function parseJwtSecret(raw: unknown): string {
   return secret;
 }
 
-// « 100, 101 » → [100, 101]. Une valeur invalide bloque le démarrage : une faute de frappe ne doit pas désactiver la protection.
 function parseVmids(raw: unknown): number[] {
   const parts = (typeof raw === 'string' ? raw : '')
     .split(',')
@@ -86,7 +80,6 @@ function parseVmids(raw: unknown): number[] {
   return parts.map(Number);
 }
 
-// « 30m », « 12h », « 7d » : une durée sans unité serait lue en millisecondes
 function parseTtl(raw: unknown): string {
   const ttl = typeof raw === 'string' && raw.trim() ? raw.trim() : '12h';
   if (!/^\d+[mhd]$/.test(ttl)) {

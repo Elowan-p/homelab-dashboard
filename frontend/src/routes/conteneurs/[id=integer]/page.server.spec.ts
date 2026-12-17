@@ -16,7 +16,6 @@ const runLoad = (fetch: typeof globalThis.fetch, id = '105', search = '') =>
 const urlOf = (input: string | URL | Request) =>
 	input instanceof Request ? input.url : input.toString();
 
-// Répond selon la route demandée, quel que soit l’ordre des appels parallèles
 const routedFetch = (routes: Record<string, () => Response>) =>
 	vi.fn<typeof fetch>((input) => {
 		const { pathname } = new URL(urlOf(input));
@@ -84,7 +83,6 @@ afterEach(() => {
 describe('chargement de la fiche conteneur', () => {
 	it('affiche la page avec une erreur quand le backend ne répond pas', async () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
-		// fetch qui reste sans réponse jusqu'à l'expiration du délai, comme un backend bloqué
 		const hangingFetch = vi.fn<typeof fetch>(
 			(_url, init) =>
 				new Promise((_resolve, reject) => {
@@ -92,7 +90,6 @@ describe('chargement de la fiche conteneur', () => {
 					signal.addEventListener('abort', () => reject(signal.reason as Error));
 				})
 		);
-		// Vrai délai d'expiration, raccourci à 20 ms pour ne pas attendre 12 s
 		const realTimeout = AbortSignal.timeout.bind(AbortSignal);
 		const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(20));
 

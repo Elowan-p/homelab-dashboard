@@ -21,7 +21,6 @@
 		use:enhance={() => {
 			submitting = true;
 			return async ({ update }) => {
-				// Le mot de passe est vidé après un échec, l'identifiant est conservé
 				await update();
 				submitting = false;
 			};

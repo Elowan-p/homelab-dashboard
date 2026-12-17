@@ -34,7 +34,6 @@
 		}
 	}
 
-	// Rafraîchissement automatique, en pause tant que l'onglet est caché
 	$effect(() => {
 		const timer = setInterval(() => {
 			if (!document.hidden) void refresh();
@@ -47,7 +46,6 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<!-- Au retour sur l'onglet, on rafraîchit tout de suite plutôt que d'attendre le prochain tick -->
 <svelte:document onvisibilitychange={() => !document.hidden && void refresh()} />
 
 <header class="topbar">
@@ -198,7 +196,6 @@
 		gap: var(--gap);
 	}
 
-	/* Petit écran : la navigation passe sur sa propre ligne, l'heure se cache */
 	@media (max-width: 40rem) {
 		nav {
 			order: 3;

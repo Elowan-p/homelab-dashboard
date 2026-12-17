@@ -3,11 +3,8 @@
 
 	interface Props {
 		label: string;
-		/** Part utilisée, entre 0 et 1 */
 		ratio: number;
-		/** Texte affiché à droite du libellé, ex. « 3,2 Go / 16 Go » */
 		detail: string;
-		/** Libellé lu par les lecteurs d'écran s'il doit être plus précis que le libellé visible */
 		ariaLabel?: string;
 		compact?: boolean;
 	}

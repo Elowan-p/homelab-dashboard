@@ -1,7 +1,6 @@
 <script lang="ts" module>
 	export interface ChartSeries {
 		label: string;
-		/** Couleur CSS du tracé, ex. var(--series-1) ; jamais utilisée pour du texte */
 		color: string;
 		values: number[];
 	}
@@ -13,12 +12,9 @@
 
 	interface Props {
 		title: string;
-		/** Précision sous le titre, ex. « sur 4 Go alloués » */
 		subtitle?: string;
-		/** Heures des points (ms), croissantes ; une valeur par série et par heure */
 		times: number[];
 		series: ChartSeries[];
-		/** Haut de l'axe vertical ; le bas est toujours 0 */
 		yMax: number;
 		start: number;
 		end: number;
@@ -31,7 +27,6 @@
 
 	const uid = $props.id();
 
-	// Point sous le pointeur ou choisi au clavier ; null quand le graphique n'est pas survolé
 	let active = $state<number | null>(null);
 
 	const domain = $derived({ start, end, yMax });
@@ -40,7 +35,6 @@
 	const xTicks = $derived(
 		timeTicks(start, end, timeframe)
 			.map((time) => ({ time, left: xPercent(time) }))
-			// Un libellé collé au bord déborderait du graphique
 			.filter((tick) => tick.left > 6 && tick.left < 94)
 	);
 
@@ -49,7 +43,6 @@
 	}
 	const yPercent = (value: number) => 100 - (Math.min(Math.max(value, 0), yMax) / yMax) * 100;
 
-	// Résumé lu avant toute interaction : étendue et dernière valeur de chaque série
 	const summary = $derived(
 		series
 			.map((s) => {
@@ -106,7 +99,6 @@
 </script>
 
 <figure class="chart" aria-labelledby="{uid}-title">
-	<!-- Légende sur la ligne du titre : les graphiques voisins gardent leurs tracés alignés -->
 	<figcaption>
 		<span class="heading">
 			<span id="{uid}-title" class="title">{title}</span>
@@ -132,7 +124,6 @@
 				{/each}
 			</div>
 
-			<!-- Le curseur parcourt le temps : flèches, Page préc./suiv., Début et Fin au clavier -->
 			<div
 				class="plot"
 				role="slider"
@@ -162,7 +153,6 @@
 						/>
 					{/each}
 					{#each paths as path, i (i)}
-						<!-- Lavis sous la courbe seulement pour une série seule : deux aires se masqueraient -->
 						{#if series.length === 1}
 							<path class="area" d={path.area} style:fill={series[i].color} />
 						{/if}
@@ -223,7 +213,6 @@
 						</tr>
 					</thead>
 					<tbody>
-						<!-- Plus récent en premier : c'est ce qu'on vient chercher -->
 						{#each times.toReversed() as time, r (time)}
 							{@const i = times.length - 1 - r}
 							<tr>
@@ -283,7 +272,6 @@
 		gap: var(--space-2);
 	}
 
-	/* Clé en trait court, comme le tracé qu'elle désigne */
 	.key {
 		display: inline-block;
 		width: 0.75rem;
@@ -306,7 +294,6 @@
 		column-gap: var(--space-2);
 	}
 
-	/* Trois libellés répartis du haut en bas, centrés sur leur ligne de grille */
 	.y-axis {
 		display: flex;
 		flex-direction: column;
@@ -323,7 +310,6 @@
 	.plot {
 		position: relative;
 		cursor: crosshair;
-		/* Le défilement vertical reste possible au doigt ; le glissement horizontal parcourt la courbe */
 		touch-action: pan-y;
 		border-radius: 2px;
 	}
@@ -380,7 +366,6 @@
 		pointer-events: none;
 		z-index: 1;
 	}
-	/* Passé le milieu, l'infobulle bascule à gauche du curseur pour rester dans le cadre */
 	.tooltip.before {
 		margin-left: 0;
 		transform: translateX(calc(-100% - var(--space-3)));

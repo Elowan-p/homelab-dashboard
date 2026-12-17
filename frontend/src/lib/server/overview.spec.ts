@@ -36,7 +36,6 @@ const unavailable = () =>
 const urlOf = (input: string | URL | Request) =>
 	input instanceof Request ? input.url : input.toString();
 
-// Répond selon la route demandée, quel que soit l’ordre des appels parallèles
 const routedFetch = (routes: Record<string, () => Response>) =>
 	vi.fn<typeof fetch>((input) => {
 		const { pathname } = new URL(urlOf(input));
@@ -67,7 +66,6 @@ describe('loadOverviewWithHistory', () => {
 				103: [{ time: 60_000, cpuPercent: 7 }]
 			}
 		});
-		// Le conteneur arrêté (102) n'est pas interrogé ; toutes les courbes portent sur la dernière heure
 		const urls = fetchMock.mock.calls.map(([input]) => urlOf(input));
 		expect(urls.some((u) => u.includes('/102/'))).toBe(false);
 		expect(

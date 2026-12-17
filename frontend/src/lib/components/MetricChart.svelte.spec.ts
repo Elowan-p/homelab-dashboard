@@ -7,7 +7,6 @@ import MetricChart from './MetricChart.svelte';
 const MINUTE = 60_000;
 const end = new Date(2026, 11, 17, 10, 0).getTime();
 const start = end - 60 * MINUTE;
-// Une mesure par minute, avec un trou de 10 minutes (conteneur arrêté) au milieu
 const times = Array.from({ length: 60 }, (_, i) => start + (i + 1) * MINUTE).filter(
 	(t) => t < start + 25 * MINUTE || t >= start + 35 * MINUTE
 );
@@ -45,7 +44,6 @@ describe('MetricChart', () => {
 
 		await userEvent.keyboard('{ArrowLeft}');
 		await expect.element(slider).toHaveAttribute('aria-valuenow', String(times.length - 2));
-		// Lu par les lecteurs d'écran à chaque déplacement : heure, puis chaque série et sa valeur
 		await expect
 			.poll(() => slider.element().getAttribute('aria-valuetext'))
 			.toMatch(/^09:59 : Entrant .*, Sortant .*Ko\/s$/);
@@ -60,7 +58,6 @@ describe('MetricChart', () => {
 		await expect.element(page.getByRole('listitem').filter({ hasText: 'Entrant' })).toBeVisible();
 		await expect.element(page.getByRole('listitem').filter({ hasText: 'Sortant' })).toBeVisible();
 		await userEvent.click(page.getByText('Valeurs mesurées'));
-		// Une ligne d'en-tête et une par mesure
 		await expect.poll(() => page.getByRole('row').elements()).toHaveLength(times.length + 1);
 	});
 

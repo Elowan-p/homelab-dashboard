@@ -9,14 +9,12 @@
 	interface Props {
 		containers: ContainerSummaryDto[];
 		title?: string;
-		/** CPU de la dernière heure par id : ajoute une colonne de courbes ; un id absent reste sans courbe */
 		cpuHistory?: Record<number, SparklinePointDto[]>;
 	}
 
 	let { containers, title = 'Conteneurs', cpuHistory }: Props = $props();
 
 	const runningCount = $derived(containers.filter((c) => c.running).length);
-	// Les cellules CPU, (courbe,) mémoire et uptime d'un conteneur arrêté sont fusionnées
 	const stoppedColspan = $derived(cpuHistory ? 4 : 3);
 </script>
 
@@ -149,7 +147,6 @@
 		min-width: 5rem;
 	}
 
-	/* Le nom ouvre la fiche du conteneur */
 	td.name a {
 		display: flex;
 		min-width: 0;
@@ -170,7 +167,6 @@
 		background: color-mix(in srgb, var(--surface-2) 60%, transparent);
 	}
 
-	/* Petit écran : chaque ligne devient une carte empilée plutôt qu'un tableau à faire défiler */
 	@media (max-width: 40rem) {
 		.scroll {
 			margin-inline: 0;

@@ -6,10 +6,8 @@ const DAY = 24 * HOUR;
 
 export interface Period {
 	timeframe: MetricsTimeframe;
-	/** Valeur du paramètre d'URL, en français comme les routes (?periode=jour) */
 	param: string;
 	label: string;
-	/** Fin de phrase : « CPU sur la dernière heure » */
 	summary: string;
 	durationMs: number;
 }
@@ -40,19 +38,16 @@ export const PERIODS: readonly Period[] = [
 	}
 ];
 
-// Paramètre absent ou inconnu : la dernière heure plutôt qu'une erreur, un lien mal tapé reste une page utile
 export function periodFromParam(param: string | null): Period {
 	return PERIODS.find((p) => p.param === param) ?? PERIODS[0];
 }
 
-// La vue d'ensemble n'envoie au navigateur que ce que la miniature trace
 export function toSparkline(points: MetricPointDto[]): SparklinePointDto[] {
 	return points.map(({ time, cpuPercent }) => ({ time, cpuPercent }));
 }
 
 const NICE_STEPS = [1, 2, 2.5, 5, 10];
 
-// Haut d'axe lisible : arrondi vers le haut à 1, 2, 2,5 ou 5 × 10ⁿ
 export function niceCeiling(value: number): number {
 	if (!Number.isFinite(value) || value <= 0) return 1;
 	const magnitude = 10 ** Math.floor(Math.log10(value));
@@ -60,18 +55,12 @@ export function niceCeiling(value: number): number {
 	return step * magnitude;
 }
 
-// Même chose en unités binaires, pour que formatBytes affiche un nombre rond (« 2 Mo » plutôt que « 1,9 Mo »)
 export function niceBytesCeiling(bytes: number): number {
 	if (!Number.isFinite(bytes) || bytes <= 0) return 1024;
 	const unit = 1024 ** Math.max(0, Math.floor(Math.log(bytes) / Math.log(1024)));
 	return niceCeiling(bytes / unit) * unit;
 }
 
-/**
- * Découpe une série en tronçons continus, sous forme d'intervalles d'indices [début, fin].
- * Le backend retire les points sans mesure (conteneur arrêté) : un écart de plus d'1,5 fois le pas habituel
- * est une coupure, qu'on laisse visible au lieu de relier les deux bords par une droite trompeuse.
- */
 export function continuousRuns(times: readonly number[]): [number, number][] {
 	if (times.length === 0) return [];
 	const gaps = times.slice(1).map((t, i) => t - times[i]);
@@ -101,10 +90,6 @@ export interface PlotPaths {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-/**
- * Tracés SVG dans un repère de 100 × 100 (x de gauche à droite, y de haut en bas),
- * étiré à la taille du graphique par preserveAspectRatio="none".
- */
 export function plotPaths(
 	times: readonly number[],
 	values: readonly number[],
@@ -118,21 +103,18 @@ export function plotPaths(
 	for (const [from, to] of continuousRuns(times)) {
 		const coords = [];
 		for (let i = from; i <= to; i++) coords.push(`${x(times[i])} ${y(values[i])}`);
-		// Un point isolé : un segment de longueur nulle, que le bout arrondi du trait rend comme un point
 		line.push(`M${coords.join(' L')}${from === to ? ' l0 0' : ''}`);
 		area.push(`M${x(times[from])} 100 L${coords.join(' L')} L${x(times[to])} 100 Z`);
 	}
 	return { line: line.join(' '), area: area.join(' ') };
 }
 
-// Pas entre deux graduations de l'axe du temps, choisi pour 3 à 4 libellés
 const TICK_STEP: Record<MetricsTimeframe, number> = {
 	hour: 15 * MINUTE,
 	day: 6 * HOUR,
 	week: 2 * DAY
 };
 
-// Graduations calées sur l'heure locale (12:15, 18:00, minuit…), strictement entre start et end
 export function timeTicks(start: number, end: number, timeframe: MetricsTimeframe): number[] {
 	const step = TICK_STEP[timeframe];
 	const first = new Date(start);
@@ -164,7 +146,6 @@ export function formatTickTime(time: number, timeframe: MetricsTimeframe): strin
 	return (timeframe === 'week' ? dayFormat : clockFormat).format(time);
 }
 
-// Heure d'un point dans l'infobulle et le tableau : le jour n'est utile qu'au-delà d'une heure
 export function formatPointTime(time: number, timeframe: MetricsTimeframe): string {
 	return (timeframe === 'hour' ? clockFormat : fullFormat).format(time);
 }

@@ -5,11 +5,9 @@ import { safeRedirectTarget, setSessionCookie } from '#lib/server/session.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, url }) => {
-	// Déjà connecté : rien à faire ici
 	if (locals.user) redirect(303, safeRedirectTarget(url.searchParams.get('redirectTo')));
 };
 
-// Form action : SvelteKit refuse les POST venus d'une autre origine (CSRF)
 export const actions = {
 	default: async ({ request, fetch, cookies, url }) => {
 		const form = await request.formData();
@@ -25,7 +23,6 @@ export const actions = {
 
 		const result = await login(fetch, API_URL, username, password);
 		if (!result.online) {
-			// On ne renvoie jamais le mot de passe dans la réponse, seulement l'identifiant pour pré-remplir
 			return fail(result.status ?? 503, { username, message: loginErrorMessage(result) });
 		}
 

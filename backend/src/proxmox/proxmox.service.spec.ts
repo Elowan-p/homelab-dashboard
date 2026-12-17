@@ -40,7 +40,6 @@ let previousDispatcher: Dispatcher;
 let agent: MockAgent;
 let service: ProxmoxService;
 
-// Sans PROXMOX_INSECURE_TLS, le service ne fixe pas de dispatcher : fetch d'undici passe par le dispatcher global
 beforeEach(() => {
   previousDispatcher = getGlobalDispatcher();
   agent = new MockAgent();
@@ -110,7 +109,6 @@ describe('ProxmoxService.getContainer', () => {
     await expect(service.getContainer(999)).rejects.toBeInstanceOf(
       NotFoundException,
     );
-    // disableNetConnect fait échouer tout appel non prévu : seule la liste a été demandée
     agent.assertNoPendingInterceptors();
   });
 
@@ -193,7 +191,6 @@ describe('ProxmoxService.runAction', () => {
   });
 
   it('renvoie 403 sans appeler Proxmox pour un conteneur protégé', async () => {
-    // disableNetConnect : le moindre appel à Proxmox ferait échouer le test avec une autre erreur
     await expect(service.runAction(100, 'reboot')).rejects.toBeInstanceOf(
       ForbiddenException,
     );
@@ -201,8 +198,6 @@ describe('ProxmoxService.runAction', () => {
 
   it('renvoie 403 avec un message clair quand le jeton n’a pas les droits', async () => {
     reply('', [{ vmid: 105, status: 'stopped' }]);
-    // Le vrai Proxmox précise la raison dans la ligne de statut (« Permission check failed … ») ;
-    // MockAgent ne sait envoyer que le texte standard « Forbidden », repris entre parenthèses
     proxmox()
       .intercept({ path: `${LXC}/105/status/start`, method: 'POST' })
       .reply(403, { data: null });
@@ -226,7 +221,6 @@ describe('ProxmoxService.runAction', () => {
 
 describe('ProxmoxService.getTask', () => {
   const UPID = 'UPID:pve:0001A2B3:0C4D5E6F:6763F0A1:vzstart:105:dash@pve!ro:';
-  // Les « : » et le « @ » éventuel de l'UPID sont encodés dans le chemin envoyé à Proxmox
   const TASK_PATH = `/api2/json/nodes/pve/tasks/${encodeURIComponent(UPID)}/status`;
 
   const replyTask = (data: unknown) =>

@@ -3,7 +3,6 @@
 
 	let { message, title = 'Données indisponibles' }: { message: string; title?: string } = $props();
 
-	// Plusieurs panneaux peuvent coexister sur une page (ex. /stockage) : l'id doit être unique
 	const titleId = $props.id();
 </script>
 

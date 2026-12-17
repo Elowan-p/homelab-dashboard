@@ -63,7 +63,6 @@ describe('continuousRuns', () => {
 	});
 
 	it('coupe là où des points vides ont été retirés', () => {
-		// 180 et 240 manquent : le conteneur était arrêté
 		expect(continuousRuns([0, 60, 120, 300, 360])).toEqual([
 			[0, 2],
 			[3, 4]

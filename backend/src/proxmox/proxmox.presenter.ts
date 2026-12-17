@@ -71,10 +71,6 @@ export function presentNodeOverview(
   };
 }
 
-/**
- * Découpe une chaîne de config Proxmox « a,b=1,c=2 » en objet.
- * Une valeur sans « clé= » (seulement possible en tête) va dans `defaultKey`, ex. le volume de « mp0: /mnt/x,mp=/x ».
- */
 export function parsePropertyString(
   raw: string,
   defaultKey?: string,
@@ -94,7 +90,6 @@ export function parsePropertyString(
 
 const SIZE_UNITS = ['', 'K', 'M', 'G', 'T'];
 
-// Taille Proxmox (« 8G », « 512M », « 1.5T », ou un nombre d'octets) en octets
 export function parseSize(raw: string): number | null {
   const match = /^(\d+(?:\.\d+)?)([KMGT])?$/i.exec(raw.trim());
   if (!match) return null;
@@ -102,7 +97,6 @@ export function parseSize(raw: string): number | null {
   return Math.round(Number(match[1]) * 1024 ** exp);
 }
 
-// Index numérique d'une clé « mp3 » / « net1 », pour trier mp10 après mp2
 const keyIndex = (key: string) => Number(/\d+$/.exec(key)?.[0] ?? -1);
 
 const stringEntries = (config: PveLxcConfig, pattern: RegExp) =>
@@ -116,7 +110,6 @@ const stringEntries = (config: PveLxcConfig, pattern: RegExp) =>
 function presentMountPoint(key: string, raw: string): MountPointDto {
   const opts = parsePropertyString(raw, 'volume');
   const source = opts.volume ?? '';
-  // Bind mount : dossier ou périphérique de l'hôte, désigné par un chemin absolu
   const isHostPath = source.startsWith('/');
   const colon = source.indexOf(':');
   return {
@@ -129,7 +122,6 @@ function presentMountPoint(key: string, raw: string): MountPointDto {
   };
 }
 
-// rootfs d'abord (index -1), puis mp0, mp1…
 export function presentMountPoints(config: PveLxcConfig): MountPointDto[] {
   return stringEntries(config, /^(rootfs|mp\d+)$/).map(([key, raw]) =>
     presentMountPoint(key, raw),
@@ -149,7 +141,6 @@ function liveAddresses(live: PveLxcInterface | undefined): string[] {
   return [...new Set(all)].filter((a) => !isLinkLocal(a));
 }
 
-// Interfaces déclarées dans la config (netN), complétées par les adresses réelles si le conteneur tourne
 export function presentInterfaces(
   config: PveLxcConfig,
   live: PveLxcInterface[],
@@ -176,7 +167,6 @@ function presentFeatures(raw: string | undefined): string[] {
     .map(([key, value]) => (value === '1' ? key : `${key}=${value}`));
 }
 
-// Valeurs que Proxmox applique quand la config ne précise pas la mémoire ou le swap
 const DEFAULT_MEMORY_MB = 512;
 const DEFAULT_SWAP_MB = 512;
 
@@ -200,8 +190,6 @@ export function presentContainerConfig(
   };
 }
 
-// Presenter inverse : DTO du dashboard vers le format attendu par Proxmox.
-// Un null (tous les cœurs, notes effacées) devient une option retirée de la config.
 export function toPveConfigUpdate(
   update: UpdateContainerConfigDto,
 ): PveLxcConfigUpdate {
@@ -239,10 +227,8 @@ export function presentContainerDetail(
   };
 }
 
-// smartctl répond « PASSED » pour un disque ATA et « OK » pour un disque SCSI
 const HEALTHY = new Set(['PASSED', 'OK']);
 
-// Absent ou « UNKNOWN » : pas de verdict SMART, cas courant des disques USB. Tout autre verdict (FAILED…) alerte.
 export function presentDiskHealth(raw: string | undefined): DiskHealth {
   const health = raw?.trim().toUpperCase() ?? '';
   if (HEALTHY.has(health)) return 'ok';
@@ -263,7 +249,6 @@ function presentDiskKind(raw: string | undefined): DiskKind {
   }
 }
 
-// Proxmox donne la durée de vie restante (100 = neuf) ; on affiche l'usure, son complément
 function presentWear(raw: number | string | undefined): number | null {
   if (raw === undefined || raw === '') return null;
   const remaining = Number(raw);
@@ -301,14 +286,12 @@ const splitList = (raw: string | undefined) =>
 
 const DISABLED_VALUES = new Set(['0', 'no', 'off', 'false']);
 
-// L'option vaut « yes »/« 1 », ou directement le chemin à vérifier ; « no »/« 0 » la désactive
 function presentIsMountpoint(raw: string | number | undefined): boolean {
   if (raw === undefined) return false;
   const value = String(raw).trim().toLowerCase();
   return value !== '' && !DISABLED_VALUES.has(value);
 }
 
-// État du nœud complété par la configuration ; un stockage sans configuration lisible garde ses champs à vide
 export function presentStorageDetail(
   storage: PveNodeStorage,
   config: PveStorageConfig | undefined,
@@ -330,16 +313,13 @@ export function presentStorageDetails(
   return storages.map((s) => presentStorageDetail(s, byName.get(s.storage)));
 }
 
-// UPID:{nœud}:{pid}:{pstart}:{début}:{type}:{id}:{utilisateur}: — ex. UPID:pve:0001A2B3:0C4D5E6F:6763F0A1:vzstart:105:dash@pve!ops:
 const UPID_PATTERN =
   /^UPID:([A-Za-z0-9.-]+):[0-9A-F]{8,}:[0-9A-F]{8,}:[0-9A-F]{8,}:[\w-]+:[^:/\s]*:[^:/\s]+:$/;
 
-// Nœud qui a lancé la tâche, ou null si la chaîne n'est pas un UPID
 export function upidNode(upid: string): string | null {
   return UPID_PATTERN.exec(upid)?.[1] ?? null;
 }
 
-// Une tâche réussie se termine par « OK », ou « WARNINGS: n » si elle a abouti avec des avertissements
 export function presentTaskStatus(task: PveTaskStatus): TaskStatusDto {
   if (task.status === 'running') {
     return { taskId: task.upid, state: 'running', error: null };
@@ -353,7 +333,6 @@ export function presentTaskStatus(task: PveTaskStatus): TaskStatusDto {
   };
 }
 
-// Ligne d'historique commune au conteneur et au nœud, une fois leurs noms de champs alignés
 interface RrdSample {
   time: number;
   cpu?: number;
@@ -366,7 +345,6 @@ interface RrdSample {
 const isMeasured = (value: number | undefined): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-// Un point sans mesure (ou incomplet) est retiré : le tracer à 0 dessinerait une chute qui n'a pas eu lieu
 function presentMetricPoint(sample: RrdSample): MetricPointDto | null {
   const { cpu, memUsed, memTotal, netIn, netOut } = sample;
   if (
@@ -381,7 +359,6 @@ function presentMetricPoint(sample: RrdSample): MetricPointDto | null {
   return {
     time: sample.time * 1000,
     cpuPercent: toPercent(cpu),
-    // Proxmox donne des moyennes sur l'intervalle : on arrondit à l'octet
     memory: {
       usedBytes: Math.round(memUsed),
       totalBytes: Math.round(memTotal),

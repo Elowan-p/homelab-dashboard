@@ -23,7 +23,6 @@
 
 	type Question = { title: string; message: string; confirmLabel: string };
 
-	// Tout ce qui coupe les services du conteneur passe par une confirmation
 	function confirmation(action: ContainerAction): Question | null {
 		switch (action) {
 			case 'shutdown':
@@ -51,7 +50,6 @@
 		}
 	}
 
-	// Typé à la main : ESLint ne lit pas les fonctions exportées par un composant .svelte
 	let dialog = $state<{ ask: (question: Question) => Promise<boolean> }>();
 	let pending = $state<ContainerAction | null>(null);
 	const allowed = $derived(allowedActions(running));
@@ -76,7 +74,6 @@
 				} else if (result.type === 'error') {
 					notify('error', result.error.message);
 				} else if (result.type === 'redirect') {
-					// Session expirée : le serveur renvoie vers la page de connexion
 					notify('error', 'Session expirée : reconnectez-vous');
 					await applyAction(result);
 					return;
@@ -89,7 +86,6 @@
 	};
 
 	async function follow(action: ContainerAction, taskId: string) {
-		// resolve() n'encode pas les paramètres : l'UPID contient des « : » et parfois un « @ »
 		const url = resolve('/taches/[taskId]', { taskId: encodeURIComponent(taskId) });
 		const outcome = await waitForTask(fetch, url);
 
@@ -110,7 +106,6 @@
 				: 'Le conteneur est arrêté';
 </script>
 
-<!-- Action « power » de la page courante (fiche conteneur) -->
 <form method="POST" action="?/power" use:enhance={submit} class="actions">
 	{#each CONTAINER_ACTIONS as action (action)}
 		<button

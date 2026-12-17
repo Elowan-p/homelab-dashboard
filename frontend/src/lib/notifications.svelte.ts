@@ -1,6 +1,3 @@
-// Notifications éphémères (« toasts »). Modifiées seulement dans le navigateur, en réponse à un clic :
-// cet état au niveau du module n'est donc jamais partagé entre deux requêtes rendues par le serveur.
-
 export interface Notification {
 	id: number;
 	kind: 'success' | 'error' | 'info';

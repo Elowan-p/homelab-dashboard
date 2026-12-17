@@ -1,4 +1,3 @@
-// Types partagés avec le backend (package @homelab/shared)
 export type {
 	ContainerAction,
 	ContainerActionResultDto,
@@ -31,7 +30,6 @@ export type {
 	UsageBytesDto
 } from '@homelab/shared';
 
-// Règles partagées, exécutées aussi côté navigateur
 export {
 	allowedActions,
 	CONTAINER_ACTIONS,

@@ -10,7 +10,6 @@
 	let saving = $state(false);
 	let error = $state<string | null>(null);
 
-	// Tous les champs partent au serveur SvelteKit, qui ne transmet au backend que ceux qui ont changé
 	const submit: SubmitFunction<{ saved: boolean }, { message: string }> = ({ cancel }) => {
 		if (saving) return cancel();
 		saving = true;
@@ -32,7 +31,6 @@
 			} else if (result.type === 'error') {
 				error = result.error.message;
 			} else if (result.type === 'redirect') {
-				// Session expirée : le serveur renvoie vers la page de connexion
 				notify('error', 'Session expirée : reconnectez-vous');
 				await applyAction(result);
 			}

@@ -50,7 +50,6 @@ import type {
   PveTaskStatus,
 } from './proxmox.types.js';
 
-// Moyennes par intervalle (cf=AVERAGE) : Proxmox renvoie environ 70 points quelle que soit la période
 const rrdQuery = (timeframe: MetricsTimeframe) =>
   new URLSearchParams({ timeframe, cf: 'AVERAGE' }).toString();
 
@@ -94,7 +93,6 @@ export class ProxmoxService {
     return presentNodeOverview(this.node, status, lxcs, storages);
   }
 
-  // Proxmox interroge smartctl sur chaque disque : la réponse peut prendre quelques secondes
   async getDisks(): Promise<PhysicalDiskDto[]> {
     const disks = await this.request<PveDisk[]>(
       `/nodes/${this.node}/disks/list`,
@@ -102,7 +100,6 @@ export class ProxmoxService {
     return presentDisks(disks);
   }
 
-  // L'état (actif, occupation) vient du nœud ; le chemin et les options, de la configuration des stockages
   async getStorages(): Promise<StorageDetailDto[]> {
     const [storages, configs] = await Promise.all([
       this.request<PveNodeStorage[]>(`/nodes/${this.node}/storage`),
@@ -118,7 +115,6 @@ export class ProxmoxService {
     const [status, config, interfaces] = await Promise.all([
       this.request<PveLxcStatus>(`${base}/${id}/status/current`),
       this.request<PveLxcConfig>(`${base}/${id}/config`),
-      // Les interfaces ne se lisent que sur un conteneur en marche ; leur échec ne bloque pas la fiche
       summary.status === 'running'
         ? this.request<PveLxcInterface[]>(`${base}/${id}/interfaces`).catch(
             () => null,
@@ -147,7 +143,6 @@ export class ProxmoxService {
     return presentNodeMetrics(points);
   }
 
-  // Lance l'action et rend la main tout de suite : Proxmox l'exécute en tâche de fond, suivie par getTask
   async runAction(
     id: number,
     action: ContainerAction,
@@ -172,7 +167,6 @@ export class ProxmoxService {
     return { taskId };
   }
 
-  // Proxmox applique la config tout de suite (cœurs, mémoire et swap même sur un conteneur en marche) et ne renvoie rien
   async updateConfig(
     id: number,
     update: UpdateContainerConfigDto,
@@ -191,7 +185,6 @@ export class ProxmoxService {
   }
 
   async getTask(taskId: string): Promise<TaskStatusDto> {
-    // L'UPID est renvoyé tel quel à Proxmox : on refuse tout ce qui n'est pas une tâche de ce nœud
     if (upidNode(taskId) !== this.node) {
       throw new BadRequestException(
         `Identifiant de tâche invalide pour le nœud ${this.node}`,
@@ -203,7 +196,6 @@ export class ProxmoxService {
     return presentTaskStatus(task);
   }
 
-  // Vérifié avant tout appel à Proxmox : le dashboard ne doit pas pouvoir couper ni modifier son propre conteneur
   private assertNotProtected(id: number): void {
     if (this.protectedVmids.has(id)) {
       throw new ForbiddenException(
@@ -212,7 +204,6 @@ export class ProxmoxService {
     }
   }
 
-  // Proxmox répond 500 (et non 404) pour un vmid inconnu : on vérifie d'abord la liste des conteneurs du nœud
   private async findContainer(id: number): Promise<PveLxc> {
     const lxcs = await this.request<PveLxc[]>(`/nodes/${this.node}/lxc`);
     const summary = lxcs.find((lxc) => Number(lxc.vmid) === id);
@@ -234,7 +225,6 @@ export class ProxmoxService {
       res = await fetch(`${this.baseUrl}${path}`, {
         method,
         headers: { Authorization: this.authHeader },
-        // Proxmox lit ses paramètres en x-www-form-urlencoded, type que fetch pose pour un URLSearchParams
         ...(params && { body: new URLSearchParams(toFormEntries(params)) }),
         dispatcher: this.dispatcher,
         signal: AbortSignal.timeout(5000),
@@ -251,7 +241,6 @@ export class ProxmoxService {
       throw new ServiceUnavailableException('Proxmox injoignable');
     }
 
-    // Proxmox donne la raison dans la ligne de statut, ex. « Permission check failed (/vms/105, VM.PowerMgmt) »
     const reason = res.statusText ? ` (${res.statusText})` : '';
     this.logger.error(
       `Proxmox a répondu ${res.status}${reason} : ${method} ${path}`,

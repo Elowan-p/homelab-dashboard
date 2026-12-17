@@ -7,7 +7,6 @@ import { z } from '../validation.js';
 const integerBetween = ({ min, max }: { min: number; max: number }) =>
   z.int().min(min).max(max);
 
-// strictObject : un champ inconnu est refusé plutôt qu'ignoré, pour ne jamais modifier autre chose que prévu
 export const updateContainerConfigSchema: z.ZodType<UpdateContainerConfigDto> =
   z
     .strictObject({
@@ -25,6 +24,5 @@ export const updateContainerConfigSchema: z.ZodType<UpdateContainerConfigDto> =
     .partial()
     .refine((update) => Object.keys(update).length > 0, {
       error: 'Aucun champ à modifier',
-      // Seulement sur un objet déjà valide : un champ inconnu ne doit pas aussi produire ce message
       when: (payload) => payload.issues.length === 0,
     });

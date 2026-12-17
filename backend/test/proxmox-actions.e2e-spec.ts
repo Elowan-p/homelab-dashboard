@@ -12,8 +12,6 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { signedInAgent } from './auth.helpers.js';
 
-// Contrairement à proxmox.e2e-spec.ts, le vrai service tourne : seul Proxmox est simulé.
-// Les règles (allowedActions, PROTECTED_VMIDS=100 dans vitest.config.e2e.ts) sont donc réellement appliquées.
 const PROXMOX = 'https://proxmox.test:8006';
 const LXC = '/api2/json/nodes/pve-test/lxc';
 const UPID =
@@ -146,7 +144,6 @@ describe('Actions sur les conteneurs (e2e)', () => {
       agent.assertNoPendingInterceptors();
     });
 
-    // disableNetConnect : un appel à Proxmox donnerait une autre erreur que 400
     it('renvoie 400 sans appeler Proxmox pour un corps vide', async () => {
       const res = await put(105, {}).expect(400);
 

@@ -7,7 +7,6 @@ import { ProxmoxModule } from './proxmox/proxmox.module.js';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
-    // Avant les modules métier : son garde global protège toutes leurs routes
     AuthModule,
     ProxmoxModule,
   ],

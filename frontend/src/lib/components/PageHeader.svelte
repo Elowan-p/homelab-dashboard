@@ -3,11 +3,8 @@
 
 	interface Props {
 		title: string;
-		/** Petit texte au-dessus du titre */
 		kicker?: string;
-		/** Contenu à droite du titre (état, actions) */
 		aside?: Snippet;
-		/** Lien de retour, au-dessus de tout */
 		back?: Snippet;
 	}
 

@@ -17,16 +17,10 @@ export async function loadOverview({ fetch, depends }: OverviewEvent) {
 }
 
 export interface CpuHistory {
-	/** null si l'historique du nœud n'a pas pu être lu : la carte s'affiche sans courbe */
 	node: SparklinePointDto[] | null;
-	/** Par id de conteneur en marche ; un conteneur absent n'a simplement pas de courbe */
 	containers: Record<number, SparklinePointDto[]>;
 }
 
-/**
- * Vue d'ensemble, courbes CPU de la dernière heure et alertes de stockage, pour la page d'accueil.
- * Courbes et alertes sont un plus : leur échec ne bloque jamais la page.
- */
 export async function loadOverviewWithHistory(event: OverviewEvent) {
 	const { fetch } = event;
 	const [overview, node, storages] = await Promise.all([
@@ -35,7 +29,6 @@ export async function loadOverviewWithHistory(event: OverviewEvent) {
 		getStorages(fetch, API_URL)
 	]);
 
-	// Un conteneur arrêté n'a pas de mesure récente : inutile de demander son historique
 	const running = overview.proxmox.online
 		? overview.proxmox.data.containers.filter((c) => c.running)
 		: [];

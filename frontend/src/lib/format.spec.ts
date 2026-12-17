@@ -8,7 +8,6 @@ import {
 	usageRatio
 } from './format.js';
 
-// Intl insère des espaces insécables (U+00A0, U+202F) : on les normalise pour des assertions lisibles
 const plain = (s: string) => s.replace(/\s/g, ' ');
 
 describe('formatBytes', () => {
