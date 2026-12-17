@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { REFRESH_SECONDS } from '#lib/refresh.js';
 
-	let { message }: { message: string } = $props();
+	let { message, title = 'Données indisponibles' }: { message: string; title?: string } = $props();
+
+	// Plusieurs panneaux peuvent coexister sur une page (ex. /stockage) : l'id doit être unique
+	const titleId = $props.id();
 </script>
 
-<section class="unavailable" role="alert" aria-labelledby="unavailable-title">
-	<h2 id="unavailable-title">Données indisponibles</h2>
+<section class="unavailable" role="alert" aria-labelledby={titleId}>
+	<h2 id={titleId}>{title}</h2>
 	<p>{message}</p>
 	<p class="muted">Nouvel essai automatique toutes les {REFRESH_SECONDS} secondes.</p>
 </section>

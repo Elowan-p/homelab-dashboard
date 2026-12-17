@@ -7,6 +7,8 @@ import type {
 	MetricPointDto,
 	MetricsTimeframe,
 	NodeOverviewDto,
+	PhysicalDiskDto,
+	StorageDetailDto,
 	TaskStatusDto
 } from '#lib/types.js';
 
@@ -21,6 +23,10 @@ const TASK_TIMEOUT_MS = 8_000;
 // Conteneur : liste puis historique, deux appels à Proxmox ; nœud : un seul
 const CONTAINER_METRICS_TIMEOUT_MS = 12_000;
 const NODE_METRICS_TIMEOUT_MS = 8_000;
+// Un appel à Proxmox (smartctl sur chaque disque), limité à 5 s côté backend
+const DISKS_TIMEOUT_MS = 8_000;
+// Deux appels à Proxmox en parallèle : état du nœud et configuration
+const STORAGES_TIMEOUT_MS = 8_000;
 // Le hash scrypt prend environ 0,3 s côté backend
 const LOGIN_TIMEOUT_MS = 8_000;
 
@@ -29,6 +35,20 @@ export function getProxmoxOverview(
 	apiUrl: string
 ): Promise<BackendResult<NodeOverviewDto>> {
 	return requestBackend(fetch, `${apiUrl}/api/proxmox/overview`, OVERVIEW_TIMEOUT_MS);
+}
+
+export function getDisks(
+	fetch: typeof globalThis.fetch,
+	apiUrl: string
+): Promise<BackendResult<PhysicalDiskDto[]>> {
+	return requestBackend(fetch, `${apiUrl}/api/proxmox/disks`, DISKS_TIMEOUT_MS);
+}
+
+export function getStorages(
+	fetch: typeof globalThis.fetch,
+	apiUrl: string
+): Promise<BackendResult<StorageDetailDto[]>> {
+	return requestBackend(fetch, `${apiUrl}/api/proxmox/storages`, STORAGES_TIMEOUT_MS);
 }
 
 export function getContainerDetail(

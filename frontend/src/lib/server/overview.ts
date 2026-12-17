@@ -1,8 +1,9 @@
 import { API_URL } from '$app/env/private';
 import type { ServerLoadEvent } from '@sveltejs/kit';
 import { toSparkline } from '#lib/metrics.js';
-import type { SparklinePointDto } from '#lib/types.js';
-import { getContainerMetrics, getNodeMetrics, getProxmoxOverview } from './proxmox.js';
+import { storageAlerts } from '#lib/storage.js';
+import type { SparklinePointDto, StorageAlertDto } from '#lib/types.js';
+import { getContainerMetrics, getNodeMetrics, getProxmoxOverview, getStorages } from './proxmox.js';
 
 type OverviewEvent = Pick<ServerLoadEvent, 'fetch' | 'depends'>;
 
@@ -23,14 +24,15 @@ export interface CpuHistory {
 }
 
 /**
- * Vue d'ensemble et courbes CPU de la dernière heure, pour la page d'accueil.
- * Les courbes sont un plus : leur échec ne bloque jamais la page.
+ * Vue d'ensemble, courbes CPU de la dernière heure et alertes de stockage, pour la page d'accueil.
+ * Courbes et alertes sont un plus : leur échec ne bloque jamais la page.
  */
 export async function loadOverviewWithHistory(event: OverviewEvent) {
 	const { fetch } = event;
-	const [overview, node] = await Promise.all([
+	const [overview, node, storages] = await Promise.all([
 		loadOverview(event),
-		getNodeMetrics(fetch, API_URL, 'hour')
+		getNodeMetrics(fetch, API_URL, 'hour'),
+		getStorages(fetch, API_URL)
 	]);
 
 	// Un conteneur arrêté n'a pas de mesure récente : inutile de demander son historique
@@ -51,5 +53,7 @@ export async function loadOverviewWithHistory(event: OverviewEvent) {
 		)
 	};
 
-	return { ...overview, cpuHistory };
+	const alerts: StorageAlertDto[] = storages.online ? storageAlerts(storages.data) : [];
+
+	return { ...overview, cpuHistory, storageAlerts: alerts };
 }

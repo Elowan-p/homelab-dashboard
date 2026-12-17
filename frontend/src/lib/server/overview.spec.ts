@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { MetricPointDto, NodeOverviewDto } from '#lib/types.js';
+import type { MetricPointDto, NodeOverviewDto, StorageDetailDto } from '#lib/types.js';
 import { loadOverviewWithHistory } from './overview.js';
 
 vi.mock('$app/env/private', () => ({ API_URL: 'http://backend.test' }));
@@ -53,6 +53,7 @@ describe('loadOverviewWithHistory', () => {
 		const fetchMock = routedFetch({
 			'/api/proxmox/overview': () => Response.json(overview),
 			'/api/proxmox/node/metrics': () => Response.json([point(12)]),
+			'/api/proxmox/storages': () => Response.json([]),
 			'/api/proxmox/containers/101/metrics': () => Response.json([point(4)]),
 			'/api/proxmox/containers/103/metrics': () => Response.json([point(7)])
 		});
@@ -78,6 +79,7 @@ describe('loadOverviewWithHistory', () => {
 		const fetchMock = routedFetch({
 			'/api/proxmox/overview': () => Response.json(overview),
 			'/api/proxmox/node/metrics': unavailable,
+			'/api/proxmox/storages': () => Response.json([]),
 			'/api/proxmox/containers/101/metrics': unavailable,
 			'/api/proxmox/containers/103/metrics': () => Response.json([point(7)])
 		});
@@ -94,12 +96,56 @@ describe('loadOverviewWithHistory', () => {
 	it('ne demande aucun historique de conteneur quand la vue d’ensemble échoue', async () => {
 		const fetchMock = routedFetch({
 			'/api/proxmox/overview': unavailable,
-			'/api/proxmox/node/metrics': unavailable
+			'/api/proxmox/node/metrics': unavailable,
+			'/api/proxmox/storages': unavailable
 		});
 
 		const data = await run(fetchMock);
 
 		expect(data.proxmox).toMatchObject({ online: false });
 		expect(data.cpuHistory).toEqual({ node: null, containers: {} });
+	});
+
+	describe('alertes de stockage', () => {
+		const storage = (name: string, active: boolean, enabled = true): StorageDetailDto => ({
+			name,
+			type: 'dir',
+			active,
+			usage: null,
+			enabled,
+			path: `/mnt/${name.toLowerCase()}`,
+			isMountpoint: true,
+			content: ['backup']
+		});
+
+		it('signale un stockage activé devenu inactif, comme un disque USB débranché', async () => {
+			const fetchMock = routedFetch({
+				'/api/proxmox/overview': () => Response.json({ ...overview, containers: [] }),
+				'/api/proxmox/node/metrics': () => Response.json([]),
+				'/api/proxmox/storages': () =>
+					Response.json([
+						storage('local', true),
+						storage('STOREX', false),
+						storage('old', false, false)
+					])
+			});
+
+			const data = await run(fetchMock);
+
+			expect(data.storageAlerts).toEqual([{ name: 'STOREX', path: '/mnt/storex' }]);
+		});
+
+		it('affiche la page sans alerte quand les stockages ne se lisent pas', async () => {
+			const fetchMock = routedFetch({
+				'/api/proxmox/overview': () => Response.json({ ...overview, containers: [] }),
+				'/api/proxmox/node/metrics': () => Response.json([]),
+				'/api/proxmox/storages': unavailable
+			});
+
+			const data = await run(fetchMock);
+
+			expect(data.proxmox).toMatchObject({ online: true });
+			expect(data.storageAlerts).toEqual([]);
+		});
 	});
 });

@@ -101,3 +101,39 @@ export interface PveNodeRrdPoint extends PveRrdPoint {
   memused?: number;
   memtotal?: number;
 }
+
+// GET /nodes/{node}/storage : chaque stockage vu depuis le nœud, avec son état
+export interface PveNodeStorage extends PveStorage {
+  // Liste séparée par des virgules, ex. « rootdir,images »
+  content?: string;
+}
+
+// GET /storage : la configuration des stockages (storage.cfg), commune au cluster
+export interface PveStorageConfig {
+  storage: string;
+  type: string;
+  path?: string;
+  // Point de montage d'un pool ZFS
+  mountpoint?: string;
+  // « yes », « 1 », ou directement le chemin à vérifier ; absent si l'option n'est pas posée
+  is_mountpoint?: string | number;
+  content?: string;
+  disable?: 0 | 1;
+}
+
+// GET /nodes/{node}/disks/list
+export interface PveDisk {
+  devpath: string;
+  model?: string;
+  serial?: string;
+  vendor?: string;
+  // Octets
+  size: number;
+  // « ssd », « hdd », « nvme », « usb » ou « unknown »
+  type?: string;
+  // Verdict de smartctl : « PASSED » (ATA), « OK » (SCSI), « UNKNOWN », « FAILED »…
+  health?: string;
+  // Durée de vie restante en % (100 = neuf), ou « N/A »
+  wearout?: number | string;
+  used?: string;
+}

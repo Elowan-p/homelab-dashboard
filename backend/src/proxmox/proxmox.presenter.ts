@@ -2,14 +2,19 @@ import type {
   ContainerConfigDto,
   ContainerDetailDto,
   ContainerSummaryDto,
+  DiskHealth,
+  DiskKind,
   MetricPointDto,
   MountPointDto,
   NetworkInterfaceDto,
   NodeOverviewDto,
+  PhysicalDiskDto,
+  StorageDetailDto,
   StorageSummaryDto,
   TaskStatusDto,
 } from '@homelab/shared';
 import type {
+  PveDisk,
   PveLxc,
   PveLxcConfig,
   PveLxcInterface,
@@ -17,7 +22,9 @@ import type {
   PveLxcStatus,
   PveNodeRrdPoint,
   PveNodeStatus,
+  PveNodeStorage,
   PveStorage,
+  PveStorageConfig,
   PveTaskStatus,
 } from './proxmox.types.js';
 
@@ -199,6 +206,97 @@ export function presentContainerDetail(
     mountPoints: presentMountPoints(config),
     config: presentContainerConfig(config),
   };
+}
+
+// smartctl répond « PASSED » pour un disque ATA et « OK » pour un disque SCSI
+const HEALTHY = new Set(['PASSED', 'OK']);
+
+// Absent ou « UNKNOWN » : pas de verdict SMART, cas courant des disques USB. Tout autre verdict (FAILED…) alerte.
+export function presentDiskHealth(raw: string | undefined): DiskHealth {
+  const health = raw?.trim().toUpperCase() ?? '';
+  if (HEALTHY.has(health)) return 'ok';
+  if (health === '' || health === 'UNKNOWN') return 'unknown';
+  return 'warning';
+}
+
+function presentDiskKind(raw: string | undefined): DiskKind {
+  switch (raw) {
+    case 'ssd':
+    case 'nvme':
+      return 'ssd';
+    case 'hdd':
+    case 'usb':
+      return raw;
+    default:
+      return 'unknown';
+  }
+}
+
+// Proxmox donne la durée de vie restante (100 = neuf) ; on affiche l'usure, son complément
+function presentWear(raw: number | string | undefined): number | null {
+  if (raw === undefined || raw === '') return null;
+  const remaining = Number(raw);
+  if (!Number.isFinite(remaining)) return null;
+  return Math.min(Math.max(100 - remaining, 0), 100);
+}
+
+const presentText = (raw: string | undefined) => raw?.trim() || null;
+
+export function presentDisk(disk: PveDisk): PhysicalDiskDto {
+  return {
+    devPath: disk.devpath,
+    model: presentText(disk.model) ?? presentText(disk.vendor),
+    serial: presentText(disk.serial),
+    sizeBytes: disk.size,
+    kind: presentDiskKind(disk.type),
+    health: presentDiskHealth(disk.health),
+    wearPercent: presentWear(disk.wearout),
+    usedBy: presentText(disk.used),
+  };
+}
+
+export const presentDisks = (disks: PveDisk[]): PhysicalDiskDto[] =>
+  disks
+    .map(presentDisk)
+    .sort((a, b) =>
+      a.devPath.localeCompare(b.devPath, 'en', { numeric: true }),
+    );
+
+const splitList = (raw: string | undefined) =>
+  (raw ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+const DISABLED_VALUES = new Set(['0', 'no', 'off', 'false']);
+
+// L'option vaut « yes »/« 1 », ou directement le chemin à vérifier ; « no »/« 0 » la désactive
+function presentIsMountpoint(raw: string | number | undefined): boolean {
+  if (raw === undefined) return false;
+  const value = String(raw).trim().toLowerCase();
+  return value !== '' && !DISABLED_VALUES.has(value);
+}
+
+// État du nœud complété par la configuration ; un stockage sans configuration lisible garde ses champs à vide
+export function presentStorageDetail(
+  storage: PveNodeStorage,
+  config: PveStorageConfig | undefined,
+): StorageDetailDto {
+  return {
+    ...presentStorage(storage),
+    enabled: storage.enabled !== 0,
+    path: config?.path ?? config?.mountpoint ?? null,
+    isMountpoint: presentIsMountpoint(config?.is_mountpoint),
+    content: splitList(storage.content ?? config?.content),
+  };
+}
+
+export function presentStorageDetails(
+  storages: PveNodeStorage[],
+  configs: PveStorageConfig[],
+): StorageDetailDto[] {
+  const byName = new Map(configs.map((c) => [c.storage, c]));
+  return storages.map((s) => presentStorageDetail(s, byName.get(s.storage)));
 }
 
 // UPID:{nœud}:{pid}:{pstart}:{début}:{type}:{id}:{utilisateur}: — ex. UPID:pve:0001A2B3:0C4D5E6F:6763F0A1:vzstart:105:dash@pve!ops:

@@ -17,18 +17,23 @@ import {
   type MetricPointDto,
   type MetricsTimeframe,
   type NodeOverviewDto,
+  type PhysicalDiskDto,
+  type StorageDetailDto,
   type TaskStatusDto,
 } from '@homelab/shared';
 import type { Env } from '../config/env.js';
 import {
   presentContainerDetail,
   presentContainerMetrics,
+  presentDisks,
   presentNodeMetrics,
   presentNodeOverview,
+  presentStorageDetails,
   presentTaskStatus,
   upidNode,
 } from './proxmox.presenter.js';
 import type {
+  PveDisk,
   PveLxc,
   PveLxcConfig,
   PveLxcInterface,
@@ -36,8 +41,10 @@ import type {
   PveLxcStatus,
   PveNodeRrdPoint,
   PveNodeStatus,
+  PveNodeStorage,
   PveResponse,
   PveStorage,
+  PveStorageConfig,
   PveTaskStatus,
 } from './proxmox.types.js';
 
@@ -74,6 +81,23 @@ export class ProxmoxService {
     ]);
 
     return presentNodeOverview(this.node, status, lxcs, storages);
+  }
+
+  // Proxmox interroge smartctl sur chaque disque : la réponse peut prendre quelques secondes
+  async getDisks(): Promise<PhysicalDiskDto[]> {
+    const disks = await this.request<PveDisk[]>(
+      `/nodes/${this.node}/disks/list`,
+    );
+    return presentDisks(disks);
+  }
+
+  // L'état (actif, occupation) vient du nœud ; le chemin et les options, de la configuration des stockages
+  async getStorages(): Promise<StorageDetailDto[]> {
+    const [storages, configs] = await Promise.all([
+      this.request<PveNodeStorage[]>(`/nodes/${this.node}/storage`),
+      this.request<PveStorageConfig[]>('/storage'),
+    ]);
+    return presentStorageDetails(storages, configs);
   }
 
   async getContainer(id: number): Promise<ContainerDetailDto> {

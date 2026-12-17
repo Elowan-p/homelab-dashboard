@@ -21,6 +21,8 @@ import {
   type MetricPointDto,
   type MetricsTimeframe,
   type NodeOverviewDto,
+  type PhysicalDiskDto,
+  type StorageDetailDto,
   type TaskStatusDto,
 } from '@homelab/shared';
 import { ProxmoxService } from './proxmox.service.js';
@@ -57,6 +59,16 @@ export class ProxmoxController {
   @Get('overview')
   getOverview(): Promise<NodeOverviewDto> {
     return this.proxmox.getOverview();
+  }
+
+  @Get('disks')
+  getDisks(): Promise<PhysicalDiskDto[]> {
+    return this.proxmox.getDisks();
+  }
+
+  @Get('storages')
+  getStorages(): Promise<StorageDetailDto[]> {
+    return this.proxmox.getStorages();
   }
 
   @Get('containers/:id')

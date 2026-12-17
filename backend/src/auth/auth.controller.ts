@@ -19,7 +19,6 @@ import type {
 import { AuthService } from './auth.service.js';
 import type { User } from './auth.types.js';
 
-// Au-delà, PasswordHasher refuse de toute façon (4 Kio) : inutile de faire travailler scrypt
 const MAX_FIELD_LENGTH = 1024;
 
 @Controller('auth')
@@ -29,7 +28,6 @@ export class AuthController {
     private readonly tokens: TokenService,
   ) {}
 
-  // 200 et non 201 : la connexion ne crée rien. Limitée à quelques essais par minute (auth.module.ts).
   @Public()
   @UseGuards(ThrottlerGuard)
   @Post('login')
@@ -38,7 +36,6 @@ export class AuthController {
     const { username, password } = parseCredentials(body);
     const user = await this.auth.verify(username, password);
     if (!user) {
-      // Même réponse pour un identifiant inconnu et un mauvais mot de passe
       throw new UnauthorizedException('Identifiant ou mot de passe incorrect');
     }
     const { accessToken, expiresIn } = await this.tokens.issue(user.username, {
