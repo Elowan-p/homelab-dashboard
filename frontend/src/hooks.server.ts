@@ -1,3 +1,9 @@
+/**
+ * Hooks serveur : contrôle de la session sur chaque requête, et ajout du JWT
+ * aux appels vers le backend.
+ *
+ * @packageDocumentation
+ */
 import { API_URL } from '$app/env/private';
 import { json, redirect } from '@sveltejs/kit';
 import type { Handle, HandleFetch } from '@sveltejs/kit/hooks';
@@ -9,10 +15,16 @@ import {
 	SESSION_COOKIE
 } from '#lib/server/session.js';
 
+/** Origine du backend : le JWT n'est envoyé qu'à elle. */
 const BACKEND_ORIGIN = new URL(API_URL).origin;
 
 const isPublic = (pathname: string) => pathname === LOGIN_PATH;
 
+/**
+ * Lit la session et renvoie vers `/connexion` si elle manque ou a expiré.
+ * La route de suivi des tâches, appelée en JavaScript, reçoit un 401 JSON
+ * au lieu d'une redirection.
+ */
 export const handle: Handle = async ({ event, resolve }) => {
 	const token = event.cookies.get(SESSION_COOKIE);
 	const user = readSession(token);
@@ -31,6 +43,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
+/**
+ * Ajoute `Authorization: Bearer <jwt>` aux appels vers le backend, et efface
+ * le cookie si le backend refuse le jeton.
+ */
 export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 	const toBackend = new URL(request.url).origin === BACKEND_ORIGIN;
 	if (toBackend && event.locals.token) {

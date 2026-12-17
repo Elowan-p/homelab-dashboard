@@ -1,17 +1,31 @@
+/**
+ * Configuration du backend, lue dans `.env` puis validée par {@link validateEnv}.
+ * `backend/.env.example` décrit chaque variable.
+ */
 export interface Env {
+  /** Port HTTP du backend (3000 par défaut). */
   PORT: number;
+  /** URL de l'API Proxmox, sans `/` final : `https://192.168.1.10:8006`. */
   PROXMOX_URL: string;
+  /** Nom du nœud Proxmox à surveiller. */
   PROXMOX_NODE: string;
+  /** Identifiant du jeton d'API Proxmox : `utilisateur@realm!nom`. */
   PROXMOX_TOKEN_ID: string;
   PROXMOX_TOKEN_SECRET: string;
+  /** `true` pour accepter le certificat auto-signé de Proxmox. */
   PROXMOX_INSECURE_TLS: boolean;
+  /** Conteneurs sur lesquels le dashboard refuse toute action ou modification. */
   PROTECTED_VMIDS: number[];
   AUTH_USERNAME: string;
+  /** Hash scrypt du mot de passe (`$scrypt$…`), produit par `npm run auth:setup`. */
   AUTH_PASSWORD_HASH: string;
+  /** Clé de signature des JWT, d'au moins 32 octets. */
   AUTH_JWT_SECRET: string;
+  /** Durée d'une session : `30m`, `12h`, `7d`… (12h par défaut). */
   AUTH_SESSION_TTL: string;
 }
 
+/** Variables sans valeur par défaut : leur absence empêche le démarrage. */
 const REQUIRED = [
   'PROXMOX_URL',
   'PROXMOX_NODE',
@@ -24,6 +38,15 @@ const REQUIRED = [
 
 const MIN_JWT_SECRET_BYTES = 32;
 
+/**
+ * Valide et convertit les variables d'environnement au démarrage, pour que
+ * le reste du code lise une configuration typée et déjà vérifiée.
+ *
+ * @param raw - Variables brutes, telles que les fournit `@nestjs/config`.
+ * @returns La configuration typée.
+ * @throws `Error` si une variable manque ou a un format invalide : le message
+ * indique laquelle et comment la corriger.
+ */
 export function validateEnv(raw: Record<string, unknown>): Env {
   const missing = REQUIRED.filter((key) => !raw[key]);
   if (missing.length > 0) {

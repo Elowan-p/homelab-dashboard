@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
-import { ProxmoxController } from './proxmox.controller.js';
-import { ProxmoxService } from './proxmox.service.js';
+import { ProxmoxClient } from './proxmox.client.js';
 
+/**
+ * Accès à l'API Proxmox. Ce module n'expose aucune route : il fournit le
+ * {@link ProxmoxClient} aux modules fonctionnels qui l'importent.
+ */
 @Module({
-  controllers: [ProxmoxController],
-  providers: [ProxmoxService],
-  exports: [ProxmoxService],
+  providers: [ProxmoxClient],
+  exports: [ProxmoxClient],
 })
 export class ProxmoxModule {}

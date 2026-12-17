@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import ContainerConfigCard from '#lib/components/ContainerConfigCard.svelte';
-	import ContainerHeader from '#lib/components/ContainerHeader.svelte';
-	import ContainerHistory from '#lib/components/ContainerHistory.svelte';
-	import ContainerResources from '#lib/components/ContainerResources.svelte';
-	import MountPointList from '#lib/components/MountPointList.svelte';
-	import NetworkInterfaceList from '#lib/components/NetworkInterfaceList.svelte';
-	import PageHeader from '#lib/components/PageHeader.svelte';
-	import UnavailablePanel from '#lib/components/UnavailablePanel.svelte';
+	import ContainerConfigCard from '#lib/containers/ContainerConfigCard.svelte';
+	import ContainerHeader from '#lib/containers/ContainerHeader.svelte';
+	import ContainerHistory from '#lib/containers/ContainerHistory.svelte';
+	import ContainerResources from '#lib/containers/ContainerResources.svelte';
+	import MountPointList from '#lib/containers/MountPointList.svelte';
+	import NetworkInterfaceList from '#lib/containers/NetworkInterfaceList.svelte';
+	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import UnavailablePanel from '#lib/ui/UnavailablePanel.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

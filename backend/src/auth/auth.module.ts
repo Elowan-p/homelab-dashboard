@@ -7,10 +7,16 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtAuth } from './jwt-auth.provider.js';
 
+/** Émetteur et audience des JWT : un jeton d'une autre application est refusé. */
 const TOKEN_AUDIENCE = 'homelab-dashboard';
 
+/** Tentatives de connexion autorisées par minute et par IP. */
 export const LOGIN_ATTEMPTS_PER_MINUTE = 5;
 
+/**
+ * Authentification par JWT signé avec `AUTH_JWT_SECRET`, valable
+ * `AUTH_SESSION_TTL`, et limitation des tentatives de connexion.
+ */
 @Module({
   imports: [
     AuthenticationModule.forRootAsync({

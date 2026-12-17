@@ -1,56 +1,46 @@
-# sv
+# Frontend — SvelteKit
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Interface du Homelab Dashboard. Les pages sont rendues côté serveur et appellent le backend avec le JWT gardé dans un cookie `httpOnly`. Installation et configuration : voir le [README principal](../README.md).
 
-## Creating a project
+## Organisation
 
-If you're seeing this, you've probably already done this step. Congrats!
+`src/lib` est rangé par domaine, avec les mêmes noms que les modules du
+backend et les fichiers de `packages/shared` : `node`, `containers`,
+`storage`. Ce qui ne s'exécute que sur le serveur est dans `lib/server/`
+(SvelteKit refuse de l'importer côté navigateur).
 
-```sh
-# create a new project
-npx sv create my-app
+```
+src/
+├── hooks.server.ts         contrôle de la session, ajout du JWT aux appels au backend
+├── env.ts                  variable API_URL, vérifiée au démarrage
+├── routes/                 pages : elles chargent les données (lib/server) et assemblent les composants
+│   ├── +page.*             accueil : nœud, conteneurs, alertes de stockage
+│   ├── conteneurs/         liste, puis [id]/ : fiche, actions et modification de la configuration
+│   ├── stockage/           disques et stockages
+│   ├── connexion/, deconnexion/
+│   └── taches/[taskId]/    suivi d'une tâche Proxmox, interrogé depuis le navigateur
+└── lib/
+    ├── server/             appels au backend, un fichier par domaine
+    │   ├── backend.ts      appel générique : délai, erreurs, redirection si la session expire
+    │   ├── auth.ts, node.ts, containers.ts, storage.ts, tasks.ts
+    │   ├── overview.ts     chargement de la vue d'ensemble (accueil, liste des conteneurs)
+    │   ├── container-config-form.ts   lecture du formulaire de configuration
+    │   └── session.ts      cookie de session
+    ├── node/               carte du nœud
+    ├── containers/         liste, fiche, actions, configuration ; suivi des tâches (tasks.ts)
+    ├── storage/            listes des stockages et des disques, alertes et libellés
+    ├── metrics/            graphiques : périodes (history.ts), géométrie (chart.ts), composants
+    ├── ui/                 composants génériques, mise en forme (format.ts), notifications
+    └── http.ts             lecture des messages d'erreur du backend
 ```
 
-To recreate this project with the same configuration:
+Les types de l'API s'importent directement depuis `@homelab/shared`.
 
-```sh
-# recreate this project
-npx sv@1.10.0 create --template minimal --types ts --add prettier eslint vitest="usages:unit,component" devtools="plugins:rolldown,vite,vitest" sveltekit-adapter="adapter:auto" better-auth="demo:password" ai-tools="ide:claude-code,gemini+delivery:plugin+tools:mcp,svelte-code-writer,svelte-core-bestpractices,svelte-file-editor+mcpSetup:local+agentsMd:yes+optInSkills:none" drizzle="database:postgresql+postgresql:postgres.js+docker:yes" --install npm frontend
+## Commandes
+
+```bash
+npm run dev     # http://localhost:5173
+npm run check   # vérification des types
+npm test        # tests unitaires et de composants
+npm run lint
 ```
-
-## Adding features
-
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
-
-## Building
-
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.

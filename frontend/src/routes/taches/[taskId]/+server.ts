@@ -1,10 +1,9 @@
-import { API_URL } from '$app/env/private';
 import { json } from '@sveltejs/kit';
-import { getTaskStatus } from '#lib/server/proxmox.js';
+import { getTaskStatus } from '#lib/server/tasks.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ fetch, params }) => {
-	const task = await getTaskStatus(fetch, API_URL, params.taskId);
+	const task = await getTaskStatus(fetch, params.taskId);
 	if (!task.online) {
 		return json({ message: task.error }, { status: task.status ?? 503 });
 	}

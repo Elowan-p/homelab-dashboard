@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { MetricPointDto, NodeOverviewDto, StorageDetailDto } from '#lib/types.js';
+import type { MetricPointDto, NodeOverviewDto, StorageDetailDto } from '@homelab/shared';
 import { loadOverviewWithHistory } from './overview.js';
 
 vi.mock('$app/env/private', () => ({ API_URL: 'http://backend.test' }));

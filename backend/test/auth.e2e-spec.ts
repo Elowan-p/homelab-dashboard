@@ -6,25 +6,25 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { LOGIN_ATTEMPTS_PER_MINUTE } from '../src/auth/auth.module.js';
-import { ProxmoxService } from '../src/proxmox/proxmox.service.js';
+import { NodeService } from '../src/node/node.service.js';
 
 const USERNAME = 'admin';
 const PASSWORD = 'e2e-password';
 
 describe('Authentification (e2e)', () => {
   let app: INestApplication<App>;
-  const proxmox = { getOverview: vi.fn() };
+  const node = { getOverview: vi.fn() };
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PasswordHasher)
       .useValue(new PasswordHasher({ logN: 10 }))
-      .overrideProvider(ProxmoxService)
-      .useValue(proxmox)
+      .overrideProvider(NodeService)
+      .useValue(node)
       .compile();
     app = configureApp(moduleRef.createNestApplication({ logger: false }));
     await app.init();
-    proxmox.getOverview.mockResolvedValue({ name: 'pve-test' });
+    node.getOverview.mockResolvedValue({ name: 'pve-test' });
   });
 
   afterEach(async () => {
@@ -63,7 +63,16 @@ describe('Authentification (e2e)', () => {
   });
 
   it('refuse un corps incomplet', async () => {
-    await login(USERNAME, '').expect(400);
+    const res = await login(USERNAME, '').expect(400);
+    expect(res.body.message).toBe('password : champ requis');
+  });
+
+  it('refuse un identifiant qui n’est pas une chaîne', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ username: 42, password: PASSWORD })
+      .expect(400);
+    expect(res.body.message).toBe('username : texte attendu');
   });
 
   it('refuse les routes Proxmox sans jeton ou avec un jeton invalide', async () => {
@@ -76,7 +85,7 @@ describe('Authentification (e2e)', () => {
       .get('/api/proxmox/overview')
       .set('Authorization', 'Bearer pas.un.jeton')
       .expect(401);
-    expect(proxmox.getOverview).not.toHaveBeenCalled();
+    expect(node.getOverview).not.toHaveBeenCalled();
   });
 
   it('bloque les essais de connexion au-delà de la limite', async () => {

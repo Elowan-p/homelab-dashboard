@@ -4,8 +4,8 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
-	import Notifications from '#lib/components/Notifications.svelte';
-	import { REFRESH_SECONDS } from '#lib/refresh.js';
+	import Notifications from '#lib/ui/Notifications.svelte';
+	import { REFRESH_SECONDS } from '#lib/ui/refresh.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();

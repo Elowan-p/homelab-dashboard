@@ -1,10 +1,10 @@
 <script lang="ts">
-	import ContainerList from '#lib/components/ContainerList.svelte';
-	import NodeCard from '#lib/components/NodeCard.svelte';
-	import PageHeader from '#lib/components/PageHeader.svelte';
-	import StorageAlertBanner from '#lib/components/StorageAlertBanner.svelte';
-	import StorageList from '#lib/components/StorageList.svelte';
-	import UnavailablePanel from '#lib/components/UnavailablePanel.svelte';
+	import ContainerList from '#lib/containers/ContainerList.svelte';
+	import NodeCard from '#lib/node/NodeCard.svelte';
+	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import StorageAlertBanner from '#lib/storage/StorageAlertBanner.svelte';
+	import StorageList from '#lib/storage/StorageList.svelte';
+	import UnavailablePanel from '#lib/ui/UnavailablePanel.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

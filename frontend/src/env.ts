@@ -1,5 +1,6 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 
+/** Variables d'environnement du frontend, vérifiées au démarrage. */
 export const variables = defineEnvVars({
 	API_URL: {
 		description: 'URL du backend NestJS, ex. `http://localhost:3000`.',

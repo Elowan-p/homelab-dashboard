@@ -1,14 +1,13 @@
-import { API_URL } from '$app/env/private';
 import { error, fail } from '@sveltejs/kit';
-import { PERIOD_PARAM, periodFromParam } from '#lib/metrics.js';
-import { diffConfig, editableConfig, parseConfigForm } from '#lib/server/container-config.js';
+import { PERIOD_PARAM, periodFromParam } from '#lib/metrics/history.js';
+import { diffConfig, editableConfig, parseConfigForm } from '#lib/server/container-config-form.js';
 import {
-	getContainerDetail,
+	getContainer,
 	getContainerMetrics,
 	runContainerAction,
 	updateContainerConfig
-} from '#lib/server/proxmox.js';
-import { isContainerAction } from '#lib/types.js';
+} from '#lib/server/containers.js';
+import { isContainerAction } from '@homelab/shared';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ fetch, params, url, depends }) => {
@@ -17,8 +16,8 @@ export const load: PageServerLoad = async ({ fetch, params, url, depends }) => {
 	const id = Number(params.id);
 	const { timeframe } = periodFromParam(url.searchParams.get(PERIOD_PARAM));
 	const [container, metrics] = await Promise.all([
-		getContainerDetail(fetch, API_URL, id),
-		getContainerMetrics(fetch, API_URL, id, timeframe)
+		getContainer(fetch, id),
+		getContainerMetrics(fetch, id, timeframe)
 	]);
 
 	if (!container.online && container.status === 404) {
@@ -35,7 +34,7 @@ export const actions = {
 			return fail(400, { message: 'Action inconnue' });
 		}
 
-		const result = await runContainerAction(fetch, API_URL, Number(params.id), action);
+		const result = await runContainerAction(fetch, Number(params.id), action);
 		if (!result.online) {
 			return fail(result.status ?? 503, { message: result.error });
 		}
@@ -47,7 +46,7 @@ export const actions = {
 		const parsed = parseConfigForm(await request.formData());
 		if (!parsed.ok) return fail(400, { message: parsed.message });
 
-		const container = await getContainerDetail(fetch, API_URL, id);
+		const container = await getContainer(fetch, id);
 		if (!container.online) {
 			return fail(container.status ?? 503, { message: container.error });
 		}
@@ -55,7 +54,7 @@ export const actions = {
 		const update = diffConfig(editableConfig(container.data.config), parsed.value);
 		if (Object.keys(update).length === 0) return { saved: false };
 
-		const result = await updateContainerConfig(fetch, API_URL, id, update);
+		const result = await updateContainerConfig(fetch, id, update);
 		if (!result.online) {
 			return fail(result.status ?? 503, { message: result.error });
 		}

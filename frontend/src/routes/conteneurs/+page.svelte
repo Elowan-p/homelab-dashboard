@@ -1,7 +1,7 @@
 <script lang="ts">
-	import ContainerList from '#lib/components/ContainerList.svelte';
-	import PageHeader from '#lib/components/PageHeader.svelte';
-	import UnavailablePanel from '#lib/components/UnavailablePanel.svelte';
+	import ContainerList from '#lib/containers/ContainerList.svelte';
+	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import UnavailablePanel from '#lib/ui/UnavailablePanel.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

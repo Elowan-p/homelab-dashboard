@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -18,9 +17,9 @@ import type {
 } from '@homelab/shared';
 import { AuthService } from './auth.service.js';
 import type { User } from './auth.types.js';
+import { loginSchema } from './login.schema.js';
 
-const MAX_FIELD_LENGTH = 1024;
-
+/** Routes de connexion, sous `/api/auth`. */
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -28,13 +27,26 @@ export class AuthController {
     private readonly tokens: TokenService,
   ) {}
 
+  /**
+   * `POST /api/auth/login` : vérifie les identifiants et délivre un JWT.
+   * Route publique, limitée à quelques tentatives par minute et par IP.
+   *
+   * @param credentials - Identifiant et mot de passe, validés par {@link loginSchema}.
+   * @returns Le jeton, sa durée de validité et le nom de l'utilisateur.
+   * @throws `BadRequestException` (400) si un champ manque ou n'est pas une chaîne.
+   * @throws `UnauthorizedException` (401) si les identifiants sont faux.
+   */
   @Public()
   @UseGuards(ThrottlerGuard)
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  async login(@Body() body: unknown): Promise<LoginResponseDto> {
-    const { username, password } = parseCredentials(body);
-    const user = await this.auth.verify(username, password);
+  async login(
+    @Body({ schema: loginSchema }) credentials: LoginRequestDto,
+  ): Promise<LoginResponseDto> {
+    const user = await this.auth.verify(
+      credentials.username,
+      credentials.password,
+    );
     if (!user) {
       throw new UnauthorizedException('Identifiant ou mot de passe incorrect');
     }
@@ -44,20 +56,13 @@ export class AuthController {
     return { accessToken, expiresIn, username: user.username };
   }
 
+  /**
+   * `GET /api/auth/me` : renvoie l'utilisateur du jeton envoyé.
+   *
+   * @param user - Utilisateur authentifié par le provider `JwtAuth`.
+   */
   @Get('me')
   me(@CurrentUser() user: User): CurrentUserDto {
     return { username: user.username };
   }
-}
-
-function parseCredentials(body: unknown): LoginRequestDto {
-  const { username, password } = (body ?? {}) as Record<string, unknown>;
-  const valid = (value: unknown): value is string =>
-    typeof value === 'string' &&
-    value.length > 0 &&
-    value.length <= MAX_FIELD_LENGTH;
-  if (!valid(username) || !valid(password)) {
-    throw new BadRequestException('Identifiant et mot de passe requis');
-  }
-  return { username, password };
 }

@@ -1,6 +1,6 @@
-import { API_URL } from '$app/env/private';
 import { fail, redirect } from '@sveltejs/kit';
-import { login } from '#lib/server/proxmox.js';
+import { login } from '#lib/server/auth.js';
+import type { BackendFailure } from '#lib/server/backend.js';
 import { safeRedirectTarget, setSessionCookie } from '#lib/server/session.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -21,7 +21,7 @@ export const actions = {
 			return fail(400, { username, message: 'Identifiant et mot de passe requis' });
 		}
 
-		const result = await login(fetch, API_URL, username, password);
+		const result = await login(fetch, username, password);
 		if (!result.online) {
 			return fail(result.status ?? 503, { username, message: loginErrorMessage(result) });
 		}
@@ -36,7 +36,8 @@ export const actions = {
 	}
 } satisfies Actions;
 
-function loginErrorMessage({ status, error }: { status: number | null; error: string }): string {
+/** Message affiché sous le formulaire selon la cause de l'échec. */
+function loginErrorMessage({ status, error }: BackendFailure): string {
 	if (status === 401) return 'Identifiant ou mot de passe incorrect';
 	if (status === 429) return 'Trop de tentatives : réessayez dans une minute';
 	return error;
