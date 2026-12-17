@@ -12,6 +12,7 @@ import {
   presentNodeOverview,
   presentStorage,
   presentStorageDetails,
+  toPveConfigUpdate,
 } from './proxmox.presenter.js';
 import type {
   PveLxc,
@@ -208,8 +209,10 @@ describe('presentContainerDetail', () => {
       osType: 'debian',
       arch: 'amd64',
       cores: 4,
+      memoryMb: 4096,
+      swapMb: 512,
       unprivileged: true,
-      startOnBoot: true,
+      onBoot: true,
       features: ['nesting', 'mount=nfs;cifs'],
       tags: ['media', 'streaming'],
       nameserver: null,
@@ -343,8 +346,10 @@ describe('presentContainerDetail', () => {
       osType: null,
       arch: null,
       cores: null,
+      memoryMb: 512,
+      swapMb: 512,
       unprivileged: false,
-      startOnBoot: false,
+      onBoot: false,
       features: [],
       tags: [],
       nameserver: null,
@@ -668,5 +673,42 @@ describe('presentStorageDetails', () => {
         content: [],
       }),
     ]);
+  });
+});
+
+describe('toPveConfigUpdate', () => {
+  it('renomme les champs au format Proxmox', () => {
+    expect(
+      toPveConfigUpdate({
+        cores: 2,
+        memoryMb: 1024,
+        swapMb: 256,
+        onBoot: true,
+        description: 'Serveur multimédia',
+      }),
+    ).toEqual({
+      cores: 2,
+      memory: 1024,
+      swap: 256,
+      onboot: 1,
+      description: 'Serveur multimédia',
+    });
+  });
+
+  it('n’envoie que les champs présents', () => {
+    expect(toPveConfigUpdate({ memoryMb: 2048 })).toEqual({ memory: 2048 });
+  });
+
+  it('garde un démarrage auto désactivé et un swap à 0, qui sont de vraies valeurs', () => {
+    expect(toPveConfigUpdate({ onBoot: false, swapMb: 0 })).toEqual({
+      onboot: 0,
+      swap: 0,
+    });
+  });
+
+  it('retire de la config les options remises à null', () => {
+    expect(toPveConfigUpdate({ cores: null, description: null })).toEqual({
+      delete: 'cores,description',
+    });
   });
 });

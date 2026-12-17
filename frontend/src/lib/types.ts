@@ -11,6 +11,7 @@ export type {
 	DiskHealth,
 	DiskKind,
 	DiskRowDto,
+	EditableContainerConfigDto,
 	LoginResponseDto,
 	MetricPointDto,
 	MetricsTimeframe,
@@ -25,6 +26,7 @@ export type {
 	StorageDetailDto,
 	StorageSummaryDto,
 	TaskStatusDto,
+	UpdateContainerConfigDto,
 	UpdateDashboardPrefsDto,
 	UsageBytesDto
 } from '@homelab/shared';
@@ -33,6 +35,7 @@ export type {
 export {
 	allowedActions,
 	CONTAINER_ACTIONS,
+	CONTAINER_CONFIG_LIMITS,
 	isContainerAction,
 	isMetricsTimeframe,
 	METRICS_TIMEFRAMES

@@ -1,10 +1,12 @@
 import { API_URL } from '$app/env/private';
 import { error, fail } from '@sveltejs/kit';
 import { PERIOD_PARAM, periodFromParam } from '#lib/metrics.js';
+import { diffConfig, editableConfig, parseConfigForm } from '#lib/server/container-config.js';
 import {
 	getContainerDetail,
 	getContainerMetrics,
-	runContainerAction
+	runContainerAction,
+	updateContainerConfig
 } from '#lib/server/proxmox.js';
 import { isContainerAction } from '#lib/types.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -28,9 +30,9 @@ export const load: PageServerLoad = async ({ fetch, params, url, depends }) => {
 	return { id, container, metrics, timeframe, fetchedAt: new Date().toISOString() };
 };
 
-// Form action : SvelteKit refuse les POST venus d'une autre origine (CSRF), et le navigateur ne parle jamais au backend
+// Form actions : SvelteKit refuse les POST venus d'une autre origine (CSRF), et le navigateur ne parle jamais au backend
 export const actions = {
-	default: async ({ request, params, fetch }) => {
+	power: async ({ request, params, fetch }) => {
 		const action = (await request.formData()).get('action');
 		if (!isContainerAction(action)) {
 			return fail(400, { message: 'Action inconnue' });
@@ -42,5 +44,26 @@ export const actions = {
 			return fail(result.status ?? 503, { message: result.error });
 		}
 		return { taskId: result.data.taskId };
+	},
+
+	// Le formulaire envoie tous les champs ; on compare à la config actuelle pour n'envoyer que ce qui change
+	config: async ({ request, params, fetch }) => {
+		const id = Number(params.id);
+		const parsed = parseConfigForm(await request.formData());
+		if (!parsed.ok) return fail(400, { message: parsed.message });
+
+		const container = await getContainerDetail(fetch, API_URL, id);
+		if (!container.online) {
+			return fail(container.status ?? 503, { message: container.error });
+		}
+
+		const update = diffConfig(editableConfig(container.data.config), parsed.value);
+		if (Object.keys(update).length === 0) return { saved: false };
+
+		const result = await updateContainerConfig(fetch, API_URL, id, update);
+		if (!result.online) {
+			return fail(result.status ?? 503, { message: result.error });
+		}
+		return { saved: true };
 	}
 } satisfies Actions;

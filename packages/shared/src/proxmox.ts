@@ -56,8 +56,10 @@ export interface ContainerConfigDto {
   osType: string | null;
   arch: string | null;
   cores: number | null;
+  memoryMb: number;
+  swapMb: number;
   unprivileged: boolean;
-  startOnBoot: boolean;
+  onBoot: boolean;
   features: string[];
   tags: string[];
   nameserver: string | null;

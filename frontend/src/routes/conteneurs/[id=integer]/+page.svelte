@@ -36,7 +36,7 @@
 		</div>
 		<div class="column">
 			<MountPointList mountPoints={container.data.mountPoints} />
-			<ContainerConfigCard config={container.data.config} />
+			<ContainerConfigCard name={container.data.name} config={container.data.config} />
 		</div>
 	</div>
 {:else}

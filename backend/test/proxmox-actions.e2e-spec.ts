@@ -119,6 +119,47 @@ describe('Actions sur les conteneurs (e2e)', () => {
     });
   });
 
+  describe('PUT /api/proxmox/containers/:id/config', () => {
+    const put = (id: number, body: unknown) =>
+      api.put(`/api/proxmox/containers/${id}/config`).send(body as object);
+
+    it('renvoie 204 et n’envoie à Proxmox que les champs demandés, à son format', async () => {
+      containers([{ vmid: 105, status: 'running' }]);
+      let sent = '';
+      proxmox()
+        .intercept({
+          path: `${LXC}/105/config`,
+          method: 'PUT',
+          body: (body) => {
+            sent = body;
+            return true;
+          },
+        })
+        .reply(200, { data: null });
+
+      await put(105, { memoryMb: 2048, description: null }).expect(204);
+
+      expect(Object.fromEntries(new URLSearchParams(sent))).toEqual({
+        memory: '2048',
+        delete: 'description',
+      });
+      agent.assertNoPendingInterceptors();
+    });
+
+    // disableNetConnect : un appel à Proxmox donnerait une autre erreur que 400
+    it('renvoie 400 sans appeler Proxmox pour un corps vide', async () => {
+      const res = await put(105, {}).expect(400);
+
+      expect(res.body.message).toBe('Aucun champ à modifier');
+    });
+
+    it('renvoie 400 sans appeler Proxmox pour un champ inconnu, même accompagné d’un champ valide', async () => {
+      const res = await put(105, { cores: 2, rootfs: 'local:8' }).expect(400);
+
+      expect(res.body.message).toMatch(/rootfs/);
+    });
+  });
+
   describe('GET /api/proxmox/tasks/:taskId', () => {
     it('lit l’état de la tâche à partir de l’UPID encodé dans l’URL', async () => {
       proxmox()

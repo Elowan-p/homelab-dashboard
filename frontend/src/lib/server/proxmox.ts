@@ -9,7 +9,8 @@ import type {
 	NodeOverviewDto,
 	PhysicalDiskDto,
 	StorageDetailDto,
-	TaskStatusDto
+	TaskStatusDto,
+	UpdateContainerConfigDto
 } from '#lib/types.js';
 
 export type BackendResult<T> =
@@ -20,6 +21,8 @@ const CONTAINER_TIMEOUT_MS = 12_000;
 // Le backend fait deux appels à Proxmox (liste puis action), chacun limité à 5 s
 const ACTION_TIMEOUT_MS = 12_000;
 const TASK_TIMEOUT_MS = 8_000;
+// Comme une action : liste des conteneurs puis écriture de la config
+const CONFIG_TIMEOUT_MS = 12_000;
 // Conteneur : liste puis historique, deux appels à Proxmox ; nœud : un seul
 const CONTAINER_METRICS_TIMEOUT_MS = 12_000;
 const NODE_METRICS_TIMEOUT_MS = 8_000;
@@ -102,6 +105,20 @@ export function runContainerAction(
 	);
 }
 
+// Le corps ne contient que les champs modifiés : il est construit ici, côté serveur SvelteKit
+export function updateContainerConfig(
+	fetch: typeof globalThis.fetch,
+	apiUrl: string,
+	id: number,
+	update: UpdateContainerConfigDto
+): Promise<BackendResult<void>> {
+	return requestBackend(fetch, `${apiUrl}/api/proxmox/containers/${id}/config`, CONFIG_TIMEOUT_MS, {
+		method: 'PUT',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify(update)
+	});
+}
+
 export function getTaskStatus(
 	fetch: typeof globalThis.fetch,
 	apiUrl: string,
@@ -152,6 +169,8 @@ async function fetchBackend<T>(
 		if (!res.ok) {
 			return { online: false, error: await readErrorMessage(res), status: res.status };
 		}
+		// 204 : réussite sans corps à lire
+		if (res.status === 204) return { online: true, data: undefined as T };
 		return { online: true, data: (await res.json()) as T };
 	} catch (err) {
 		const timedOut = err instanceof DOMException && err.name === 'TimeoutError';

@@ -20,6 +20,7 @@ import {
   type PhysicalDiskDto,
   type StorageDetailDto,
   type TaskStatusDto,
+  type UpdateContainerConfigDto,
 } from '@homelab/shared';
 import type { Env } from '../config/env.js';
 import {
@@ -30,6 +31,7 @@ import {
   presentNodeOverview,
   presentStorageDetails,
   presentTaskStatus,
+  toPveConfigUpdate,
   upidNode,
 } from './proxmox.presenter.js';
 import type {
@@ -51,6 +53,15 @@ import type {
 // Moyennes par intervalle (cf=AVERAGE) : Proxmox renvoie environ 70 points quelle que soit la période
 const rrdQuery = (timeframe: MetricsTimeframe) =>
   new URLSearchParams({ timeframe, cf: 'AVERAGE' }).toString();
+
+type PveParams = Record<string, string | number | undefined>;
+
+const toFormEntries = (params: PveParams) =>
+  Object.entries(params)
+    .filter(
+      (entry): entry is [string, string | number] => entry[1] !== undefined,
+    )
+    .map(([key, value]) => [key, String(value)]);
 
 @Injectable()
 export class ProxmoxService {
@@ -141,12 +152,7 @@ export class ProxmoxService {
     id: number,
     action: ContainerAction,
   ): Promise<ContainerActionResultDto> {
-    // Vérifié avant tout appel à Proxmox : le dashboard ne doit pas pouvoir couper son propre conteneur
-    if (this.protectedVmids.has(id)) {
-      throw new ForbiddenException(
-        `Le conteneur ${id} est protégé : le dashboard n'agit pas dessus`,
-      );
-    }
+    this.assertNotProtected(id);
 
     const summary = await this.findContainer(id);
     const running = summary.status === 'running';
@@ -166,6 +172,24 @@ export class ProxmoxService {
     return { taskId };
   }
 
+  // Proxmox applique la config tout de suite (cœurs, mémoire et swap même sur un conteneur en marche) et ne renvoie rien
+  async updateConfig(
+    id: number,
+    update: UpdateContainerConfigDto,
+  ): Promise<void> {
+    this.assertNotProtected(id);
+    await this.findContainer(id);
+
+    await this.request<null>(
+      `/nodes/${this.node}/lxc/${id}/config`,
+      'PUT',
+      toPveConfigUpdate(update),
+    );
+    this.logger.log(
+      `Configuration du conteneur ${id} modifiée : ${Object.keys(update).join(', ')}`,
+    );
+  }
+
   async getTask(taskId: string): Promise<TaskStatusDto> {
     // L'UPID est renvoyé tel quel à Proxmox : on refuse tout ce qui n'est pas une tâche de ce nœud
     if (upidNode(taskId) !== this.node) {
@@ -177,6 +201,15 @@ export class ProxmoxService {
       `/nodes/${this.node}/tasks/${encodeURIComponent(taskId)}/status`,
     );
     return presentTaskStatus(task);
+  }
+
+  // Vérifié avant tout appel à Proxmox : le dashboard ne doit pas pouvoir couper ni modifier son propre conteneur
+  private assertNotProtected(id: number): void {
+    if (this.protectedVmids.has(id)) {
+      throw new ForbiddenException(
+        `Le conteneur ${id} est protégé : le dashboard n'agit pas dessus`,
+      );
+    }
   }
 
   // Proxmox répond 500 (et non 404) pour un vmid inconnu : on vérifie d'abord la liste des conteneurs du nœud
@@ -193,13 +226,16 @@ export class ProxmoxService {
 
   private async request<T>(
     path: string,
-    method: 'GET' | 'POST' = 'GET',
+    method: 'GET' | 'POST' | 'PUT' = 'GET',
+    params?: PveParams,
   ): Promise<T> {
     let res;
     try {
       res = await fetch(`${this.baseUrl}${path}`, {
         method,
         headers: { Authorization: this.authHeader },
+        // Proxmox lit ses paramètres en x-www-form-urlencoded, type que fetch pose pour un URLSearchParams
+        ...(params && { body: new URLSearchParams(toFormEntries(params)) }),
         dispatcher: this.dispatcher,
         signal: AbortSignal.timeout(5000),
       });

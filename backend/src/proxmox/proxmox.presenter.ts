@@ -12,11 +12,13 @@ import type {
   StorageDetailDto,
   StorageSummaryDto,
   TaskStatusDto,
+  UpdateContainerConfigDto,
 } from '@homelab/shared';
 import type {
   PveDisk,
   PveLxc,
   PveLxcConfig,
+  PveLxcConfigUpdate,
   PveLxcInterface,
   PveLxcRrdPoint,
   PveLxcStatus,
@@ -174,6 +176,10 @@ function presentFeatures(raw: string | undefined): string[] {
     .map(([key, value]) => (value === '1' ? key : `${key}=${value}`));
 }
 
+// Valeurs que Proxmox applique quand la config ne précise pas la mémoire ou le swap
+const DEFAULT_MEMORY_MB = 512;
+const DEFAULT_SWAP_MB = 512;
+
 export function presentContainerConfig(
   config: PveLxcConfig,
 ): ContainerConfigDto {
@@ -182,14 +188,39 @@ export function presentContainerConfig(
     osType: config.ostype ?? null,
     arch: config.arch ?? null,
     cores: config.cores !== undefined ? Number(config.cores) : null,
+    memoryMb: Number(config.memory ?? DEFAULT_MEMORY_MB),
+    swapMb: Number(config.swap ?? DEFAULT_SWAP_MB),
     unprivileged: Number(config.unprivileged) === 1,
-    startOnBoot: Number(config.onboot) === 1,
+    onBoot: Number(config.onboot) === 1,
     features: presentFeatures(config.features),
     tags: (config.tags ?? '').split(/[;,\s]+/).filter(Boolean),
     nameserver: config.nameserver ?? null,
     searchDomain: config.searchdomain ?? null,
     description: config.description?.trim() || null,
   };
+}
+
+// Presenter inverse : DTO du dashboard vers le format attendu par Proxmox.
+// Un null (tous les cœurs, notes effacées) devient une option retirée de la config.
+export function toPveConfigUpdate(
+  update: UpdateContainerConfigDto,
+): PveLxcConfigUpdate {
+  const pve: PveLxcConfigUpdate = {};
+  const removed: string[] = [];
+
+  if (update.cores === null) removed.push('cores');
+  else if (update.cores !== undefined) pve.cores = update.cores;
+
+  if (update.memoryMb !== undefined) pve.memory = update.memoryMb;
+  if (update.swapMb !== undefined) pve.swap = update.swapMb;
+  if (update.onBoot !== undefined) pve.onboot = update.onBoot ? 1 : 0;
+
+  if (update.description === null) removed.push('description');
+  else if (update.description !== undefined)
+    pve.description = update.description;
+
+  if (removed.length > 0) pve.delete = removed.join(',');
+  return pve;
 }
 
 export function presentContainerDetail(

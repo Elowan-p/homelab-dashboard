@@ -10,6 +10,7 @@ import {
   ParseEnumPipe,
   ParseIntPipe,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import {
@@ -24,7 +25,9 @@ import {
   type PhysicalDiskDto,
   type StorageDetailDto,
   type TaskStatusDto,
+  type UpdateContainerConfigDto,
 } from '@homelab/shared';
+import { updateContainerConfigSchema } from './container-config.schema.js';
 import { ProxmoxService } from './proxmox.service.js';
 
 // ParseEnumPipe attend un objet { clé: valeur } : on le construit depuis la liste partagée
@@ -103,6 +106,17 @@ export class ProxmoxController {
     @Body('action', parseAction) action: ContainerAction,
   ): Promise<ContainerActionResultDto> {
     return this.proxmox.runAction(id, action);
+  }
+
+  // 204 : Proxmox applique la config sans tâche de fond ; le client relit la fiche pour voir le résultat
+  @Put('containers/:id/config')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  updateConfig(
+    @Param('id', ParseIntPipe) id: number,
+    @Body({ schema: updateContainerConfigSchema })
+    update: UpdateContainerConfigDto,
+  ): Promise<void> {
+    return this.proxmox.updateConfig(id, update);
   }
 
   // L'UPID contient des « : » : le client l'encode (encodeURIComponent), Express le décode

@@ -45,6 +45,9 @@ export interface PveLxcConfig {
   ostype?: string;
   arch?: string;
   cores?: number;
+  // Mio
+  memory?: number;
+  swap?: number;
   unprivileged?: 0 | 1;
   onboot?: 0 | 1;
   features?: string;
@@ -55,6 +58,18 @@ export interface PveLxcConfig {
   rootfs?: string;
   [key: string]: string | number | undefined;
 }
+
+// PUT /nodes/{node}/lxc/{vmid}/config : seuls les champs envoyés changent.
+// Une option se retire en citant son nom dans `delete` (liste séparée par des virgules), pas en l'envoyant vide.
+// Alias plutôt qu'interface : assignable au Record de paramètres que prend la requête
+export type PveLxcConfigUpdate = {
+  cores?: number;
+  memory?: number;
+  swap?: number;
+  onboot?: 0 | 1;
+  description?: string;
+  delete?: string;
+};
 
 // GET /nodes/{node}/lxc/{vmid}/interfaces (conteneur en marche uniquement)
 export interface PveLxcInterface {

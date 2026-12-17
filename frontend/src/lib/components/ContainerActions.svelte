@@ -110,8 +110,8 @@
 				: 'Le conteneur est arrêté';
 </script>
 
-<!-- Sans action="" : le formulaire vise l'action par défaut de la page courante -->
-<form method="POST" use:enhance={submit} class="actions">
+<!-- Action « power » de la page courante (fiche conteneur) -->
+<form method="POST" action="?/power" use:enhance={submit} class="actions">
 	{#each CONTAINER_ACTIONS as action (action)}
 		<button
 			name="action"
