@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { usageLevel } from '#lib/ui/format.js';
+	import { usageLevel } from './format.js';
 
 	interface Props {
 		label: string;
 		ratio: number;
 		detail: string;
 		ariaLabel?: string;
+		/** Barre seule suivie de la valeur, sans légende au-dessus (tableaux). */
 		compact?: boolean;
 	}
 
@@ -31,7 +32,7 @@
 		aria-valuenow={percent}
 		aria-valuetext={detail}
 	>
-		<div class="fill" style:width="{percent}%"></div>
+		<div class="fill" style:width="{Math.max(percent, ratio > 0 ? 2 : 0)}%"></div>
 	</div>
 	{#if compact}
 		<span class="detail">{detail}</span>
@@ -42,7 +43,8 @@
 	.usage {
 		--level: var(--ok);
 		display: grid;
-		gap: var(--space-1);
+		gap: 0.4rem;
+		min-width: 0;
 	}
 	.usage.warn {
 		--level: var(--warn);
@@ -66,7 +68,7 @@
 	}
 
 	.track {
-		height: var(--space-2);
+		height: 0.375rem;
 		border-radius: var(--radius-pill);
 		background: var(--track);
 		overflow: hidden;
@@ -75,19 +77,21 @@
 		height: 100%;
 		border-radius: inherit;
 		background: var(--level);
-		transition: width 0.4s ease;
+		transition: width 0.5s ease;
 	}
 
 	.compact {
-		grid-template-columns: minmax(4rem, 1fr) auto;
+		grid-template-columns: minmax(3.5rem, 1fr) auto;
 		align-items: center;
 		gap: 0.6rem;
 		font-size: 0.8125rem;
 	}
 	.compact .track {
-		height: 0.375rem;
+		height: 0.3125rem;
 	}
 	.compact .detail {
 		color: var(--muted);
+		min-width: 3.25rem;
+		text-align: right;
 	}
 </style>

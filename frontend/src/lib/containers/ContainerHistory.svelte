@@ -6,6 +6,7 @@
 	import { niceBytesCeiling, niceCeiling } from '#lib/metrics/chart.js';
 	import { PERIOD_PARAM, PERIODS } from '#lib/metrics/history.js';
 	import MetricChart from '#lib/metrics/MetricChart.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
 
 	interface Props {
 		id: number;
@@ -38,12 +39,14 @@
 </script>
 
 <section class="card" aria-labelledby="history-title">
-	<header>
+	<header class="card-header">
 		<h2 id="history-title" class="card-title">
-			Historique <span class="muted period">sur {period.summary}</span>
+			<Icon name="activity" />
+			Historique
+			<span class="period">sur {period.summary}</span>
 		</h2>
 		<nav aria-label="Période de l’historique">
-			<ul class="periods">
+			<ul class="segmented">
 				{#each PERIODS as p (p.param)}
 					<li>
 						<a
@@ -62,6 +65,11 @@
 
 	{#if !metrics.online}
 		<p class="muted">Historique indisponible : {metrics.error}</p>
+	{:else if points.length === 0}
+		<div class="empty">
+			<Icon name="activity" size="1.75rem" />
+			<p>Aucune mesure sur {period.summary} : le conteneur n’a pas tourné sur cette période.</p>
+		</div>
 	{:else}
 		<div class={['charts', { loading }]} aria-busy={loading}>
 			<MetricChart
@@ -103,50 +111,19 @@
 </section>
 
 <style>
-	header {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		align-items: center;
-		gap: var(--space-2) var(--space-4);
-	}
 	.period {
 		font-size: var(--text-sm);
 		font-weight: 400;
-	}
-
-	.periods {
-		list-style: none;
-		margin: 0;
-		padding: 2px;
-		display: flex;
-		gap: 2px;
-		background: var(--surface-2);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-sm);
-	}
-	.periods a {
-		display: block;
-		padding: var(--space-1) var(--space-3);
-		border-radius: calc(var(--radius-sm) - 2px);
 		color: var(--muted);
-		text-decoration: none;
-		font-size: var(--text-sm);
-		font-weight: 500;
 	}
-	.periods a:hover {
-		color: var(--text);
-	}
-	.periods a[aria-current='true'] {
-		color: var(--text);
-		background: var(--surface);
-		box-shadow: 0 0 0 1px var(--border);
+	.segmented li {
+		display: flex;
 	}
 
 	.charts {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-		gap: var(--space-6);
+		gap: var(--space-8);
 		transition: opacity 0.2s ease;
 	}
 	.charts.loading {

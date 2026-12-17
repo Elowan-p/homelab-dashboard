@@ -5,25 +5,38 @@
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import StorageAlertBanner from '#lib/storage/StorageAlertBanner.svelte';
+	import ConfirmDialog from '#lib/ui/ConfirmDialog.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
+	import type { IconName } from '#lib/ui/icons.js';
 	import Notifications from '#lib/ui/Notifications.svelte';
 	import { REFRESH_SECONDS } from '#lib/ui/refresh.js';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
 	let refreshing = $state(false);
-
-	const links = [
-		{ href: resolve('/'), label: 'Vue d’ensemble', exact: true },
-		{ href: resolve('/conteneurs'), label: 'Conteneurs', exact: false },
-		{ href: resolve('/stockage'), label: 'Stockage', exact: false }
-	];
-
-	const isActive = (link: (typeof links)[number]) =>
-		link.exact ? page.url.pathname === link.href : page.url.pathname.startsWith(link.href);
+	let now = $state(Date.now());
 
 	const user = $derived(page.data.user);
+	const alertCount = $derived(data.storageAlerts.length);
+
+	const links: { href: string; label: string; icon: IconName; exact: boolean }[] = [
+		{ href: resolve('/'), label: 'Vue d’ensemble', icon: 'dashboard', exact: true },
+		{ href: resolve('/conteneurs'), label: 'Conteneurs', icon: 'box', exact: false },
+		{ href: resolve('/stockage'), label: 'Stockage', icon: 'storage', exact: false }
+	];
+
+	const isActive = (link: { href: string; exact: boolean }) =>
+		link.exact ? page.url.pathname === link.href : page.url.pathname.startsWith(link.href);
+
 	const fetchedAt = $derived(page.data.fetchedAt);
-	const updatedAt = $derived(fetchedAt && new Date(fetchedAt).toLocaleTimeString('fr-FR'));
+	const updatedLabel = $derived.by(() => {
+		if (!fetchedAt) return null;
+		const at = Date.parse(fetchedAt);
+		const seconds = Math.max(0, Math.round((now - at) / 1000));
+		if (seconds < 5) return 'à l’instant';
+		if (seconds < 60) return `il y a ${seconds} s`;
+		return `à ${new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+	});
 
 	async function refresh() {
 		if (refreshing || !user) return;
@@ -36,10 +49,14 @@
 	}
 
 	$effect(() => {
-		const timer = setInterval(() => {
+		const refreshTimer = setInterval(() => {
 			if (!document.hidden) void refresh();
 		}, REFRESH_SECONDS * 1000);
-		return () => clearInterval(timer);
+		const clockTimer = setInterval(() => (now = Date.now()), 5000);
+		return () => {
+			clearInterval(refreshTimer);
+			clearInterval(clockTimer);
+		};
 	});
 </script>
 
@@ -49,171 +66,396 @@
 
 <svelte:document onvisibilitychange={() => !document.hidden && void refresh()} />
 
-<header class="topbar">
-	<div class="topbar-inner">
-		<a class="brand" href={resolve('/')}>Homelab</a>
+{#snippet brand()}
+	<a class="brand" href={resolve('/')}>
+		<span class="logo" aria-hidden="true"><Icon name="server" size="1.05rem" /></span>
+		<span>Homelab</span>
+	</a>
+{/snippet}
 
-		{#if user}
-			<nav aria-label="Navigation principale">
-				<ul>
-					{#each links as link (link.href)}
-						<li>
-							<a href={link.href} aria-current={isActive(link) ? 'page' : undefined}>
-								{link.label}
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</nav>
+{#snippet refreshButton(withLabel: boolean)}
+	<button
+		type="button"
+		class={['btn', withLabel ? 'btn-sm refresh' : 'btn-ghost btn-icon']}
+		onclick={refresh}
+		disabled={refreshing}
+		aria-busy={refreshing}
+		aria-label={withLabel ? undefined : 'Actualiser'}
+		title="Actualisation automatique toutes les {REFRESH_SECONDS} s"
+	>
+		<span class={['spin-icon', { spinning: refreshing }]}><Icon name="refresh" /></span>
+		{#if withLabel}{refreshing ? 'Actualisation…' : 'Actualiser'}{/if}
+	</button>
+{/snippet}
 
-			<div class="status">
-				{#if fetchedAt}
-					<p class="updated">
-						<span class="label">Mis à jour à</span>
-						<time datetime={fetchedAt}>{updatedAt}</time>
-					</p>
-				{/if}
-				<button type="button" onclick={refresh} disabled={refreshing} aria-busy={refreshing}>
-					<span class={['icon', { spinning: refreshing }]} aria-hidden="true">↻</span>
-					{refreshing ? 'Actualisation…' : 'Actualiser'}
-				</button>
-				<form method="POST" action={resolve('/deconnexion')}>
-					<button type="submit" title="Connecté en tant que {user.username}">Se déconnecter</button>
-				</form>
+{#snippet logoutButton()}
+	<form method="POST" action={resolve('/deconnexion')}>
+		<button
+			type="submit"
+			class="btn btn-ghost btn-icon"
+			aria-label="Se déconnecter"
+			title="Se déconnecter"
+		>
+			<Icon name="logout" />
+		</button>
+	</form>
+{/snippet}
+
+{#if user}
+	<div class="shell">
+		<aside class="sidebar">
+			<div class="sidebar-inner">
+				{@render brand()}
+
+				<nav aria-label="Navigation principale">
+					<ul>
+						{#each links as link (link.href)}
+							<li>
+								<a href={link.href} aria-current={isActive(link) ? 'page' : undefined}>
+									<Icon name={link.icon} size="1.1rem" />
+									<span class="label">{link.label}</span>
+									{#if link.icon === 'storage' && alertCount > 0}
+										<span class="alert-count" title="{alertCount} alerte(s) de stockage">
+											{alertCount}
+										</span>
+									{/if}
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</nav>
+
+				<div class="sidebar-footer">
+					<div class="sync">
+						<span class={['dot', 'live', { stale: refreshing }]} aria-hidden="true"></span>
+						<p>
+							<span class="sync-title">Données Proxmox</span>
+							{#if updatedLabel}
+								<span class="sync-time">
+									Actualisé <time datetime={fetchedAt}>{updatedLabel}</time>
+								</span>
+							{/if}
+						</p>
+					</div>
+					{@render refreshButton(true)}
+
+					<div class="user">
+						<span class="avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
+						<span class="username" title={user.username}>{user.username}</span>
+						{@render logoutButton()}
+					</div>
+				</div>
 			</div>
-		{/if}
+		</aside>
+
+		<header class="mobile-bar">
+			{@render brand()}
+			<div class="mobile-actions">
+				{#if updatedLabel}
+					<span class="sync-time"><time datetime={fetchedAt}>{updatedLabel}</time></span>
+				{/if}
+				{@render refreshButton(false)}
+				{@render logoutButton()}
+			</div>
+		</header>
+
+		<main>
+			<StorageAlertBanner
+				alerts={data.storageAlerts}
+				showLink={!page.url.pathname.startsWith(resolve('/stockage'))}
+			/>
+			{@render children()}
+		</main>
+
+		<nav class="tabbar" aria-label="Navigation principale (mobile)">
+			{#each links as link (link.href)}
+				<a href={link.href} aria-current={isActive(link) ? 'page' : undefined}>
+					<span class="tab-icon">
+						<Icon name={link.icon} size="1.25rem" />
+						{#if link.icon === 'storage' && alertCount > 0}
+							<span class="tab-dot" aria-label="{alertCount} alerte(s)"></span>
+						{/if}
+					</span>
+					<span>{link.label}</span>
+				</a>
+			{/each}
+		</nav>
 	</div>
-</header>
+{:else}
+	<main class="public">
+		{@render children()}
+	</main>
+{/if}
 
-<main>
-	{#if user}
-		<StorageAlertBanner
-			alerts={data.storageAlerts}
-			showLink={!page.url.pathname.startsWith(resolve('/stockage'))}
-		/>
-	{/if}
-	{@render children()}
-</main>
-
+<ConfirmDialog />
 <Notifications />
 
 <style>
-	.topbar {
+	.shell {
+		display: grid;
+		grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+		min-height: 100dvh;
+	}
+
+	/* ——— Marque ——— */
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-3);
+		color: var(--text);
+		font-weight: 650;
+		font-size: var(--text-md);
+		letter-spacing: -0.01em;
+		text-decoration: none;
+	}
+	.logo {
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		border-radius: 9px;
+		color: #fff;
+		background: linear-gradient(135deg, var(--accent), var(--accent-strong) 60%, #8b5cf6);
+		box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent);
+	}
+
+	/* ——— Barre latérale ——— */
+	.sidebar {
+		background: var(--bg-raised);
+		border-right: 1px solid var(--border);
+	}
+	.sidebar-inner {
 		position: sticky;
 		top: 0;
-		z-index: 1;
-		background: color-mix(in srgb, var(--bg) 85%, transparent);
-		backdrop-filter: blur(8px);
-		border-bottom: 1px solid var(--border);
-	}
-	.topbar-inner {
-		max-width: var(--content-width);
-		margin: 0 auto;
-		padding: var(--space-3) var(--space-5);
+		height: 100dvh;
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-6);
+		flex-direction: column;
+		gap: var(--space-6);
+		padding: var(--space-5) var(--space-3);
 	}
-
-	.brand {
-		font-weight: 700;
-		font-size: var(--text-lg);
-		color: var(--text);
-		text-decoration: none;
-		letter-spacing: -0.01em;
+	.sidebar-inner > .brand {
+		padding: 0 var(--space-2);
 	}
-
-	nav ul {
+	.sidebar nav ul {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: flex;
-		gap: var(--space-1);
+		display: grid;
+		gap: 2px;
 	}
-	nav a {
-		display: block;
-		padding: var(--space-1) var(--space-3);
-		border-radius: var(--radius-sm);
-		color: var(--muted);
-		text-decoration: none;
-		font-size: var(--text-sm);
-		font-weight: 500;
-	}
-	nav a:hover {
-		color: var(--text);
-		background: var(--surface-2);
-	}
-	nav a[aria-current='page'] {
-		color: var(--text);
-		background: var(--surface);
-		box-shadow: inset 0 0 0 1px var(--border);
-	}
-
-	.status {
-		margin-left: auto;
+	.sidebar nav a {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-	}
-	.updated {
-		font-size: var(--text-sm);
-		font-variant-numeric: tabular-nums;
+		padding: 0.55rem var(--space-3);
+		border-radius: var(--radius-sm);
 		color: var(--muted);
+		font-size: var(--text-sm);
+		font-weight: 500;
+		text-decoration: none;
+		transition:
+			background-color 0.15s ease,
+			color 0.15s ease;
+	}
+	.sidebar nav a:hover {
+		color: var(--text);
+		background: var(--surface-hover);
+	}
+	.sidebar nav a[aria-current='page'] {
+		color: var(--text);
+		background: var(--surface-2);
+		box-shadow: inset 0 0 0 1px var(--border);
+	}
+	.sidebar nav a[aria-current='page']::before {
+		content: '';
+		position: absolute;
+		left: -0.75rem;
+		top: 0.5rem;
+		bottom: 0.5rem;
+		width: 3px;
+		border-radius: 0 3px 3px 0;
+		background: var(--accent);
+	}
+	.sidebar nav a[aria-current='page'] :global(svg) {
+		color: var(--accent);
+	}
+	.label {
+		flex: 1;
+	}
+	.alert-count {
+		display: grid;
+		place-items: center;
+		min-width: 1.25rem;
+		height: 1.25rem;
+		padding: 0 0.3rem;
+		border-radius: var(--radius-pill);
+		background: var(--critical);
+		color: #fff;
+		font-size: 0.6875rem;
+		font-weight: 700;
 	}
 
-	button {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2);
-		padding: var(--space-1) var(--space-3);
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border);
-		background: var(--surface);
-		color: var(--text);
-		font-size: var(--text-sm);
-		cursor: pointer;
+	.sidebar-footer {
+		margin-top: auto;
+		display: grid;
+		gap: var(--space-3);
 	}
-	button:hover:not(:disabled) {
-		background: var(--surface-2);
+	.sync {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-3);
+		padding: 0 var(--space-2);
 	}
-	button:disabled {
-		cursor: progress;
+	.sync .dot {
+		margin-top: 0.4rem;
+		color: var(--ok);
+	}
+	.sync .dot.stale {
+		color: var(--warn);
+	}
+	.sync p {
+		display: grid;
+		font-size: var(--text-xs);
+	}
+	.sync-title {
+		font-weight: 500;
+	}
+	.sync-time {
 		color: var(--muted);
+		font-size: var(--text-xs);
+		font-variant-numeric: tabular-nums;
 	}
-	.icon {
-		display: inline-block;
-		font-size: 1.1em;
-		line-height: 1;
+	.refresh {
+		width: 100%;
+	}
+	.spin-icon {
+		display: inline-flex;
 	}
 	.spinning {
 		animation: spin 0.8s linear infinite;
 	}
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
+
+	.user {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-1) 0 var(--space-2);
+		border-top: 1px solid var(--border);
+	}
+	.avatar {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 1.875rem;
+		height: 1.875rem;
+		border-radius: 50%;
+		background: var(--surface-2);
+		border: 1px solid var(--border-strong);
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+	.username {
+		flex: 1;
+		min-width: 0;
+		font-size: var(--text-sm);
+		font-weight: 500;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
+	/* ——— Contenu ——— */
 	main {
+		width: 100%;
 		max-width: var(--content-width);
 		margin: 0 auto;
-		padding: var(--space-8) var(--space-5) var(--space-12);
+		padding: var(--space-6) var(--space-8) var(--space-8);
 		display: grid;
-		gap: var(--gap);
+		gap: var(--space-4);
+		align-content: start;
+	}
+	main.public {
+		min-height: 100dvh;
+		align-content: center;
+		padding: var(--space-6) var(--space-4);
 	}
 
-	@media (max-width: 40rem) {
-		nav {
-			order: 3;
-			flex-basis: 100%;
-			overflow-x: auto;
+	/* ——— Mobile ——— */
+	.mobile-bar,
+	.tabbar {
+		display: none;
+	}
+
+	@media (max-width: 60rem) {
+		.shell {
+			grid-template-columns: minmax(0, 1fr);
 		}
-		.updated .label {
+		.sidebar {
 			display: none;
 		}
+		.mobile-bar {
+			position: sticky;
+			top: 0;
+			z-index: 10;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: var(--space-3);
+			padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+			background: color-mix(in srgb, var(--bg) 85%, transparent);
+			backdrop-filter: blur(12px);
+			border-bottom: 1px solid var(--border);
+		}
+		.mobile-actions {
+			display: flex;
+			align-items: center;
+			gap: var(--space-1);
+		}
 		main {
-			padding-top: var(--space-6);
+			padding: var(--space-5) var(--space-4) calc(var(--space-12) + 4rem);
+			gap: var(--space-5);
+		}
+		.tabbar {
+			position: fixed;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			z-index: 10;
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom));
+			background: color-mix(in srgb, var(--bg-raised) 92%, transparent);
+			backdrop-filter: blur(12px);
+			border-top: 1px solid var(--border);
+		}
+		.tabbar a {
+			display: grid;
+			justify-items: center;
+			gap: 2px;
+			padding: var(--space-2) var(--space-1);
+			border-radius: var(--radius-sm);
+			color: var(--muted);
+			font-size: 0.6875rem;
+			font-weight: 500;
+			text-decoration: none;
+		}
+		.tabbar a[aria-current='page'] {
+			color: var(--accent);
+		}
+		.tab-icon {
+			position: relative;
+			display: flex;
+		}
+		.tab-dot {
+			position: absolute;
+			top: -2px;
+			right: -4px;
+			width: 0.5rem;
+			height: 0.5rem;
+			border-radius: 50%;
+			background: var(--critical);
+			box-shadow: 0 0 0 2px var(--bg-raised);
 		}
 	}
 </style>

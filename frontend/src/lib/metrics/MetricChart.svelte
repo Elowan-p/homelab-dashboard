@@ -254,6 +254,7 @@
 	}
 	.title {
 		font-weight: 600;
+		color: var(--text);
 	}
 
 	.legend {
@@ -322,9 +323,10 @@
 	.grid {
 		stroke: var(--border);
 		stroke-width: 1;
+		stroke-dasharray: 3 4;
 	}
 	.area {
-		opacity: 0.1;
+		opacity: 0.14;
 	}
 	.line {
 		fill: none;
@@ -357,10 +359,10 @@
 		top: 0;
 		margin-left: var(--space-3);
 		padding: var(--space-2) var(--space-3);
-		background: var(--surface-2);
-		border: 1px solid var(--border);
+		background: var(--surface);
+		border: 1px solid var(--border-strong);
 		border-radius: var(--radius-sm);
-		box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+		box-shadow: var(--shadow-lg);
 		font-size: var(--text-xs);
 		white-space: nowrap;
 		pointer-events: none;

@@ -2,28 +2,64 @@
 	import { applyAction, enhance, type SubmitFunction } from '$app/forms';
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { confirm, type ConfirmRequest } from '#lib/ui/confirm.svelte.js';
+	import Icon from '#lib/ui/Icon.svelte';
+	import type { IconName } from '#lib/ui/icons.js';
 	import { notify } from '#lib/ui/notifications.svelte.js';
 	import { waitForTask } from '#lib/containers/tasks.js';
-	import {
-		allowedActions,
-		CONTAINER_ACTIONS,
-		isContainerAction,
-		type ContainerAction
-	} from '@homelab/shared';
-	import ConfirmDialog from '#lib/ui/ConfirmDialog.svelte';
+	import { allowedActions, isContainerAction, type ContainerAction } from '@homelab/shared';
 
-	let { name, running }: { name: string; running: boolean } = $props();
+	interface Props {
+		id: number;
+		name: string;
+		running: boolean;
+		/**
+		 * `full` : boutons avec libellé (page du conteneur).
+		 * `compact` : icônes seules, sans « Forcer l'arrêt » (listes).
+		 */
+		variant?: 'full' | 'compact';
+	}
 
-	const LABELS: Record<ContainerAction, { label: string; busy: string; done: string }> = {
-		start: { label: 'Démarrer', busy: 'Démarrage…', done: 'a démarré' },
-		shutdown: { label: 'Éteindre', busy: 'Extinction…', done: 's’est éteint' },
-		stop: { label: 'Forcer l’arrêt', busy: 'Arrêt…', done: 'est arrêté' },
-		reboot: { label: 'Redémarrer', busy: 'Redémarrage…', done: 'a redémarré' }
+	let { id, name, running, variant = 'full' }: Props = $props();
+
+	const LABELS: Record<
+		ContainerAction,
+		{ label: string; busy: string; done: string; icon: IconName; style: string }
+	> = {
+		start: {
+			label: 'Démarrer',
+			busy: 'Démarrage…',
+			done: 'a démarré',
+			icon: 'play',
+			style: 'btn-success'
+		},
+		reboot: {
+			label: 'Redémarrer',
+			busy: 'Redémarrage…',
+			done: 'a redémarré',
+			icon: 'restart',
+			style: ''
+		},
+		shutdown: {
+			label: 'Éteindre',
+			busy: 'Extinction…',
+			done: 's’est éteint',
+			icon: 'power',
+			style: ''
+		},
+		stop: {
+			label: 'Forcer l’arrêt',
+			busy: 'Arrêt…',
+			done: 'est arrêté',
+			icon: 'stop',
+			style: 'btn-danger'
+		}
 	};
 
-	type Question = { title: string; message: string; confirmLabel: string };
+	/** Ordre d'affichage : l'action la plus courante d'abord, la plus brutale en dernier. */
+	const ORDER: ContainerAction[] = ['start', 'reboot', 'shutdown', 'stop'];
 
-	function confirmation(action: ContainerAction): Question | null {
+	function confirmation(action: ContainerAction): ConfirmRequest | null {
 		switch (action) {
 			case 'shutdown':
 				return {
@@ -43,16 +79,22 @@
 				return {
 					title: `Redémarrer ${name} ?`,
 					message: 'Ses services seront coupés le temps du redémarrage.',
-					confirmLabel: 'Redémarrer'
+					confirmLabel: 'Redémarrer',
+					tone: 'primary'
 				};
 			case 'start':
 				return null;
 		}
 	}
 
-	let dialog = $state<{ ask: (question: Question) => Promise<boolean> }>();
 	let pending = $state<ContainerAction | null>(null);
-	const allowed = $derived(allowedActions(running));
+	const shown = $derived(
+		ORDER.filter(
+			(action) =>
+				allowedActions(running).includes(action) && !(variant === 'compact' && action === 'stop')
+		)
+	);
+	const formAction = $derived(`${resolve('/conteneurs/[id=integer]', { id })}?/power`);
 
 	const submit: SubmitFunction<{ taskId: string }, { message: string }> = async ({
 		formData,
@@ -62,7 +104,7 @@
 		if (pending || !isContainerAction(action)) return cancel();
 
 		const question = confirmation(action);
-		if (question && !(await dialog?.ask(question))) return cancel();
+		if (question && !(await confirm(question))) return cancel();
 
 		pending = action;
 		return async ({ result }) => {
@@ -97,82 +139,52 @@
 			notify('info', `${LABELS[action].label} ${name} : toujours en cours côté Proxmox.`);
 		}
 	}
-
-	const reason = (action: ContainerAction) =>
-		allowed.includes(action)
-			? undefined
-			: running
-				? 'Le conteneur est déjà démarré'
-				: 'Le conteneur est arrêté';
 </script>
 
-<form method="POST" action="?/power" use:enhance={submit} class="actions">
-	{#each CONTAINER_ACTIONS as action (action)}
-		<button
-			name="action"
-			value={action}
-			class={[action, { busy: pending === action }]}
-			disabled={pending !== null || !allowed.includes(action)}
-			aria-busy={pending === action}
-			title={reason(action)}
-		>
-			{#if pending === action}<span class="spinner" aria-hidden="true"></span>{/if}
-			{pending === action ? LABELS[action].busy : LABELS[action].label}
-		</button>
+<form method="POST" action={formAction} use:enhance={submit} class={['actions', variant]}>
+	{#each shown as action (action)}
+		{@const meta = LABELS[action]}
+		{@const busy = pending === action}
+		{#if variant === 'compact'}
+			<button
+				name="action"
+				value={action}
+				class={['btn btn-icon btn-sm', action === 'start' ? 'btn-success' : 'btn-ghost']}
+				disabled={pending !== null}
+				aria-busy={busy}
+				aria-label="{busy ? meta.busy : meta.label} {name}"
+				title={meta.label}
+			>
+				{#if busy}<span class="spinner" aria-hidden="true"></span>{:else}<Icon
+						name={meta.icon}
+					/>{/if}
+			</button>
+		{:else}
+			<button
+				name="action"
+				value={action}
+				class={['btn', meta.style]}
+				disabled={pending !== null}
+				aria-busy={busy}
+			>
+				{#if busy}<span class="spinner" aria-hidden="true"></span>{:else}<Icon
+						name={meta.icon}
+					/>{/if}
+				{busy ? meta.busy : meta.label}
+			</button>
+		{/if}
 	{/each}
 </form>
-
-<ConfirmDialog bind:this={dialog} />
 
 <style>
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-	button {
-		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-1) var(--space-3);
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border);
-		background: var(--surface);
-		color: var(--text);
-		font-size: var(--text-sm);
-		cursor: pointer;
 	}
-	button:hover:not(:disabled) {
-		background: var(--surface-2);
-	}
-	button:disabled {
-		cursor: not-allowed;
-		opacity: 0.45;
-	}
-	button.busy {
-		cursor: progress;
-		opacity: 1;
-		color: var(--muted);
-	}
-	.start:not(:disabled) {
-		color: var(--ok);
-		border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
-	}
-	.stop:not(:disabled) {
-		color: var(--critical);
-		border-color: color-mix(in srgb, var(--critical) 45%, var(--border));
-	}
-	.spinner {
-		width: 0.85em;
-		height: 0.85em;
-		border: 2px solid currentColor;
-		border-right-color: transparent;
-		border-radius: 50%;
-		animation: spin 0.8s linear infinite;
-	}
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
+	.actions.compact {
+		flex-wrap: nowrap;
+		gap: 2px;
 	}
 </style>

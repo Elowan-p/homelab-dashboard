@@ -1,20 +1,13 @@
 <script lang="ts">
 	import type { ContainerDetailDto } from '@homelab/shared';
-	import { formatBytes } from '#lib/ui/format.js';
+	import Icon from '#lib/ui/Icon.svelte';
 
-	let { container }: { container: Pick<ContainerDetailDto, 'interfaces' | 'network' | 'running'> } =
-		$props();
+	let { container }: { container: Pick<ContainerDetailDto, 'interfaces' | 'running'> } = $props();
 </script>
 
 <section class="card" aria-labelledby="network-title">
-	<header>
-		<h2 id="network-title" class="card-title">Réseau</h2>
-		{#if container.running}
-			<p class="traffic muted">
-				↓ {formatBytes(container.network.inBytes)} · ↑ {formatBytes(container.network.outBytes)}
-				<span class="visually-hidden">reçus et envoyés depuis le démarrage</span>
-			</p>
-		{/if}
+	<header class="card-header">
+		<h2 id="network-title" class="card-title"><Icon name="network" /> Réseau</h2>
 	</header>
 
 	{#if container.interfaces.length === 0}
@@ -25,19 +18,20 @@
 				<li>
 					<div class="head">
 						<span class="name mono">{iface.name}</span>
-						{#if iface.bridge}<span class="pill">{iface.bridge}</span>{/if}
+						{#if iface.bridge}<span class="pill">pont {iface.bridge}</span>{/if}
 					</div>
-					<dl>
-						<dt>Adresses</dt>
-						<dd class="mono">
-							{#if iface.addresses.length > 0}
-								{#each iface.addresses as address (address)}
-									<span class="address">{address}</span>
-								{/each}
-							{:else}
-								<span class="muted">{container.running ? 'Aucune' : 'Conteneur arrêté'}</span>
-							{/if}
-						</dd>
+					<div class="addresses">
+						{#if iface.addresses.length > 0}
+							{#each iface.addresses as address (address)}
+								<span class="address mono">{address}</span>
+							{/each}
+						{:else}
+							<span class="muted">
+								{container.running ? 'Aucune adresse' : 'Adresses inconnues : conteneur arrêté'}
+							</span>
+						{/if}
+					</div>
+					<dl class="props">
 						<dt>IPv4</dt>
 						<dd class="mono">{iface.ipv4Config ?? '—'}</dd>
 						{#if iface.ipv6Config}
@@ -60,56 +54,43 @@
 </section>
 
 <style>
-	header {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		align-items: baseline;
-		gap: var(--space-2) var(--space-4);
-	}
-	.traffic,
 	.note {
 		font-size: var(--text-sm);
-		font-variant-numeric: tabular-nums;
 	}
 	ul {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: var(--space-3);
+		gap: var(--space-4);
 	}
 	li {
 		display: grid;
-		gap: var(--space-2);
+		gap: var(--space-3);
 	}
 	li + li {
-		padding-top: var(--space-3);
+		padding-top: var(--space-4);
 		border-top: 1px solid var(--border);
 	}
 	.head {
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		gap: var(--space-2);
 	}
 	.name {
 		font-weight: 600;
 	}
-	dl {
-		margin: 0;
-		display: grid;
-		grid-template-columns: 6rem minmax(0, 1fr);
-		gap: var(--space-1) var(--space-3);
+	.addresses {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 		font-size: var(--text-sm);
 	}
-	dt {
-		color: var(--muted);
-	}
-	dd {
-		margin: 0;
-		overflow-wrap: anywhere;
-	}
 	.address {
-		display: block;
+		padding: 0.2rem 0.55rem;
+		border-radius: 6px;
+		background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+		border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+		user-select: all;
 	}
 </style>

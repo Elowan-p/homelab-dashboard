@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { applyAction, enhance, type SubmitFunction } from '$app/forms';
 	import { invalidate } from '$app/navigation';
+	import Icon from '#lib/ui/Icon.svelte';
 	import { notify } from '#lib/ui/notifications.svelte.js';
 	import { CONTAINER_CONFIG_LIMITS as LIMITS, type ContainerConfigDto } from '@homelab/shared';
 
@@ -40,9 +41,10 @@
 
 <form method="POST" action="?/config" use:enhance={submit}>
 	<div class="fields">
-		<label>
+		<label class="field">
 			<span>Cœurs</span>
 			<input
+				class="input"
 				name="cores"
 				type="number"
 				inputmode="numeric"
@@ -52,12 +54,13 @@
 				placeholder="Tous"
 				value={config.cores ?? ''}
 			/>
-			<small class="muted">Vide : tous ceux de l’hôte</small>
+			<small>Vide : tous ceux de l’hôte</small>
 		</label>
 
-		<label>
+		<label class="field">
 			<span>Mémoire (Mo)</span>
 			<input
+				class="input"
 				name="memoryMb"
 				type="number"
 				inputmode="numeric"
@@ -69,9 +72,10 @@
 			/>
 		</label>
 
-		<label>
+		<label class="field">
 			<span>Swap (Mo)</span>
 			<input
+				class="input"
 				name="swapMb"
 				type="number"
 				inputmode="numeric"
@@ -84,29 +88,37 @@
 		</label>
 	</div>
 
-	<label class="checkbox">
+	<label class="toggle">
 		<input name="onBoot" type="checkbox" checked={config.onBoot} />
-		<span>Démarrer avec l’hôte</span>
+		<span class="switch" aria-hidden="true"></span>
+		<span>
+			Démarrer avec l’hôte
+			<small>Le conteneur se lance au démarrage de Proxmox.</small>
+		</span>
 	</label>
 
-	<label>
+	<label class="field">
 		<span>Notes</span>
 		<textarea
+			class="input"
 			name="description"
 			rows="4"
 			maxlength={LIMITS.descriptionMaxLength}
 			value={config.description ?? ''}></textarea>
 	</label>
 
-	<p class="muted hint">Appliqué tout de suite, même si le conteneur est en marche.</p>
+	<p class="hint">
+		<Icon name="info" /> Appliqué tout de suite, même si le conteneur est en marche.
+	</p>
 
 	{#if error}
-		<p class="error" role="alert">{error}</p>
+		<p class="error" role="alert"><Icon name="circle-alert" /> {error}</p>
 	{/if}
 
 	<div class="buttons">
-		<button type="button" class="secondary" onclick={onclose} disabled={saving}>Annuler</button>
-		<button type="submit" class="primary" disabled={saving} aria-busy={saving}>
+		<button type="button" class="btn" onclick={onclose} disabled={saving}>Annuler</button>
+		<button type="submit" class="btn btn-primary" disabled={saving} aria-busy={saving}>
+			{#if saving}<span class="spinner" aria-hidden="true"></span>{:else}<Icon name="check" />{/if}
 			{saving ? 'Enregistrement…' : 'Enregistrer'}
 		</button>
 	</div>
@@ -115,50 +127,80 @@
 <style>
 	form {
 		display: grid;
-		gap: var(--space-4);
+		gap: var(--space-5);
 	}
 	.fields {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
 		gap: var(--space-3);
 	}
-	label {
-		display: grid;
-		gap: var(--space-1);
-		align-content: start;
+	textarea {
+		resize: vertical;
+		font-weight: 400;
+	}
+
+	.toggle {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-3);
 		font-size: var(--text-sm);
 		font-weight: 500;
+		cursor: pointer;
 	}
-	label.checkbox {
+	.toggle small {
+		display: block;
+		font-size: var(--text-xs);
+		font-weight: 400;
+		color: var(--muted);
+	}
+	.toggle input {
+		position: absolute;
+		opacity: 0;
+		width: 1px;
+		height: 1px;
+	}
+	.switch {
+		position: relative;
+		flex: none;
+		width: 2.25rem;
+		height: 1.25rem;
+		margin-top: 0.1rem;
+		border-radius: var(--radius-pill);
+		background: var(--track);
+		border: 1px solid var(--border-strong);
+		transition: background-color 0.15s ease;
+	}
+	.switch::after {
+		content: '';
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		width: 0.875rem;
+		height: 0.875rem;
+		border-radius: 50%;
+		background: var(--text);
+		transition: transform 0.15s ease;
+	}
+	.toggle input:checked + .switch {
+		background: var(--accent-strong);
+		border-color: transparent;
+	}
+	.toggle input:checked + .switch::after {
+		transform: translateX(1rem);
+		background: #fff;
+	}
+	.toggle input:focus-visible + .switch {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	.hint,
+	.error {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-	}
-	small,
-	.hint {
 		font-size: var(--text-xs);
-		font-weight: 400;
-	}
-	input:not([type='checkbox']),
-	textarea {
-		font: inherit;
-		font-weight: 400;
-		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg);
-		color: var(--text);
-		min-width: 0;
-	}
-	textarea {
-		resize: vertical;
-	}
-	input:focus-visible,
-	textarea:focus-visible {
-		outline-offset: 0;
-	}
-	input:user-invalid {
-		border-color: var(--critical);
+		color: var(--muted);
 	}
 	.error {
 		font-size: var(--text-sm);
@@ -168,32 +210,5 @@
 		display: flex;
 		justify-content: flex-end;
 		gap: var(--space-2);
-	}
-	button {
-		padding: var(--space-1) var(--space-3);
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border);
-		font-size: var(--text-sm);
-		cursor: pointer;
-	}
-	button:disabled {
-		cursor: progress;
-		opacity: 0.7;
-	}
-	.secondary {
-		background: var(--surface);
-		color: var(--text);
-	}
-	.secondary:hover:not(:disabled) {
-		background: var(--surface-2);
-	}
-	.primary {
-		border-color: transparent;
-		background: var(--accent);
-		color: #fff;
-		font-weight: 600;
-	}
-	.primary:hover:not(:disabled) {
-		filter: brightness(1.1);
 	}
 </style>

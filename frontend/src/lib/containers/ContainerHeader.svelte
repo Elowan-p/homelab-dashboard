@@ -2,56 +2,35 @@
 	import { resolve } from '$app/paths';
 	import type { ContainerDetailDto } from '@homelab/shared';
 	import { formatUptime } from '#lib/ui/format.js';
-	import ContainerActions from './ContainerActions.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import ContainerActions from './ContainerActions.svelte';
 
-	let {
-		container
-	}: { container: Pick<ContainerDetailDto, 'id' | 'name' | 'running' | 'uptimeSeconds'> } =
-		$props();
+	let { container }: { container: ContainerDetailDto } = $props();
+
+	const address = $derived(container.interfaces.flatMap((i) => i.addresses)[0]);
+	const system = $derived(
+		[container.config.osType, container.config.arch].filter(Boolean).join(' · ')
+	);
 </script>
 
-<PageHeader kicker="Conteneur {container.id}" title={container.name}>
-	{#snippet back()}
-		<a href={resolve('/conteneurs')}>← Conteneurs</a>
-	{/snippet}
-	{#snippet aside()}
-		<span class={['state', { running: container.running }]}>
-			<span class="dot" aria-hidden="true"></span>
-			{container.running ? 'En marche' : 'Arrêté'}
-		</span>
+<PageHeader title={container.name} parent={{ href: resolve('/conteneurs'), label: 'Conteneurs' }}>
+	{#snippet badges()}
 		{#if container.running}
-			<span class="muted uptime">depuis {formatUptime(container.uptimeSeconds)}</span>
+			<span class="badge ok"><span class="dot"></span>En marche</span>
+		{:else}
+			<span class="badge"><span class="dot"></span>Arrêté</span>
 		{/if}
-		<ContainerActions name={container.name} running={container.running} />
+		{#each container.config.tags as tag (tag)}<span class="pill">{tag}</span>{/each}
+	{/snippet}
+	{#snippet meta()}
+		<span class="num">CT {container.id}</span>
+		{#if container.running}
+			<span>Démarré depuis {formatUptime(container.uptimeSeconds)}</span>
+		{/if}
+		{#if address}<span class="mono">{address}</span>{/if}
+		{#if system}<span>{system}</span>{/if}
+	{/snippet}
+	{#snippet actions()}
+		<ContainerActions id={container.id} name={container.name} running={container.running} />
 	{/snippet}
 </PageHeader>
-
-<style>
-	.state {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2);
-		font-size: var(--text-sm);
-		font-weight: 500;
-		padding: var(--space-1) var(--space-3);
-		border-radius: var(--radius-pill);
-		border: 1px solid var(--border);
-		background: var(--surface);
-		color: var(--muted);
-	}
-	.state.running {
-		color: var(--ok);
-		border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
-	}
-	.dot {
-		width: var(--space-2);
-		height: var(--space-2);
-		border-radius: 50%;
-		background: currentColor;
-	}
-	.uptime {
-		font-size: var(--text-sm);
-		font-variant-numeric: tabular-nums;
-	}
-</style>

@@ -1,20 +1,15 @@
 <script lang="ts">
 	import type { MountPointDto } from '@homelab/shared';
 	import { formatBytes } from '#lib/ui/format.js';
+	import Icon from '#lib/ui/Icon.svelte';
 
 	let { mountPoints }: { mountPoints: MountPointDto[] } = $props();
-
-	const meta = (mount: MountPointDto) =>
-		[
-			mount.key === 'rootfs' ? 'Disque racine' : mount.key,
-			mount.sizeBytes !== null ? formatBytes(mount.sizeBytes) : null
-		]
-			.filter(Boolean)
-			.join(' · ');
 </script>
 
 <section class="card" aria-labelledby="mounts-title">
-	<h2 id="mounts-title" class="card-title">Points de montage</h2>
+	<header class="card-header">
+		<h2 id="mounts-title" class="card-title"><Icon name="folder" /> Points de montage</h2>
+	</header>
 
 	{#if mountPoints.length === 0}
 		<p class="muted note">Aucun disque déclaré dans la configuration.</p>
@@ -24,18 +19,21 @@
 				<li>
 					<div class="head">
 						<span class="path mono">{mount.path || '—'}</span>
-						<span class="pills">
-							{#if mount.readOnly}<span class="pill ro">Lecture seule</span>{/if}
-							<span class="pill">{mount.storage ?? 'Dossier de l’hôte'}</span>
+						<span class="tags">
+							{#if mount.readOnly}<span class="badge warn">Lecture seule</span>{/if}
+							{#if mount.sizeBytes !== null}
+								<span class="pill num">{formatBytes(mount.sizeBytes)}</span>
+							{/if}
 						</span>
 					</div>
 					<p class="source">
-						<span class="visually-hidden">Source :</span>
-						<span class="arrow" aria-hidden="true">←</span>
+						<span class="from">{mount.key === 'rootfs' ? 'Disque racine' : mount.key}</span>
+						<span class="sep" aria-hidden="true">←</span>
+						<span class="visually-hidden">monté depuis</span>
 						<span class="mono">{mount.source}</span>
-					</p>
-					<p class="meta muted">
-						{meta(mount)}
+						<span class="kind">
+							({mount.storage ? `stockage ${mount.storage}` : 'dossier de l’hôte'})
+						</span>
 					</p>
 				</li>
 			{/each}
@@ -52,45 +50,45 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: var(--space-3);
+		gap: var(--space-2);
 	}
 	li {
 		display: grid;
 		gap: var(--space-1);
 		min-width: 0;
-	}
-	li + li {
-		padding-top: var(--space-3);
-		border-top: 1px solid var(--border);
+		padding: var(--space-3);
+		border-radius: var(--radius);
+		background: var(--surface-2);
+		border: 1px solid var(--border);
 	}
 	.head {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: space-between;
-		align-items: baseline;
+		align-items: center;
 		gap: var(--space-1) var(--space-2);
 	}
 	.path {
 		font-weight: 600;
 		overflow-wrap: anywhere;
 	}
-	.pills {
+	.tags {
 		display: inline-flex;
 		gap: var(--space-1);
 	}
-	.pill.ro {
-		color: var(--warn);
-		border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
-	}
 	.source {
-		font-size: var(--text-sm);
+		font-size: var(--text-xs);
+		color: var(--muted);
 		overflow-wrap: anywhere;
 	}
-	.arrow {
-		color: var(--muted);
-		margin-right: var(--space-1);
+	.from {
+		color: var(--faint);
 	}
-	.meta {
-		font-size: var(--text-xs);
+	.sep {
+		margin: 0 var(--space-1);
+		color: var(--faint);
+	}
+	.kind {
+		color: var(--faint);
 	}
 </style>

@@ -1,12 +1,31 @@
 <script lang="ts">
-	import { dismiss, notifications } from '#lib/ui/notifications.svelte.js';
+	import Icon from './Icon.svelte';
+	import type { IconName } from './icons.js';
+	import { dismiss, notifications, type Notification } from './notifications.svelte.js';
+
+	const ICONS: Record<Notification['kind'], IconName> = {
+		success: 'circle-check',
+		error: 'circle-alert',
+		info: 'info'
+	};
 </script>
 
 <div class="toasts" aria-live="polite">
 	{#each notifications as notification (notification.id)}
-		<div class={['toast', notification.kind]}>
+		<div
+			class={['toast', notification.kind]}
+			role={notification.kind === 'error' ? 'alert' : 'status'}
+		>
+			<span class="icon"><Icon name={ICONS[notification.kind]} size="1.125rem" /></span>
 			<p>{notification.message}</p>
-			<button type="button" onclick={() => dismiss(notification.id)} aria-label="Fermer">×</button>
+			<button
+				type="button"
+				class="btn btn-ghost btn-icon btn-sm"
+				onclick={() => dismiss(notification.id)}
+				aria-label="Fermer la notification"
+			>
+				<Icon name="close" />
+			</button>
 		</div>
 	{/each}
 </div>
@@ -15,51 +34,51 @@
 	.toasts {
 		position: fixed;
 		right: var(--space-5);
-		bottom: var(--space-5);
-		z-index: 2;
+		bottom: calc(var(--space-5) + var(--toast-offset, 0px));
+		z-index: 30;
 		display: grid;
 		gap: var(--space-2);
-		width: min(24rem, calc(100vw - 2 * var(--space-5)));
+		width: min(24rem, calc(100vw - 2 * var(--space-4)));
 	}
 	.toast {
+		--tone: var(--accent);
 		display: flex;
 		align-items: flex-start;
 		gap: var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius-sm);
+		padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+		border-radius: var(--radius);
 		background: var(--surface);
-		border: 1px solid var(--border);
-		border-left: 4px solid var(--muted);
-		box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+		border: 1px solid var(--border-strong);
+		box-shadow: var(--shadow-lg);
 		font-size: var(--text-sm);
 		animation: slide-in 0.2s ease-out;
 	}
 	.toast.success {
-		border-left-color: var(--ok);
+		--tone: var(--ok);
 	}
 	.toast.error {
-		border-left-color: var(--critical);
+		--tone: var(--critical);
+	}
+	.icon {
+		display: flex;
+		padding-top: 0.1rem;
+		color: var(--tone);
 	}
 	p {
 		flex: 1;
+		padding-top: 0.1rem;
 		overflow-wrap: anywhere;
-	}
-	button {
-		border: none;
-		background: none;
-		color: var(--muted);
-		font-size: var(--text-lg);
-		line-height: 1;
-		padding: 0;
-		cursor: pointer;
-	}
-	button:hover {
-		color: var(--text);
 	}
 	@keyframes slide-in {
 		from {
 			opacity: 0;
 			transform: translateY(var(--space-2));
+		}
+	}
+	@media (max-width: 60rem) {
+		.toasts {
+			right: var(--space-4);
+			--toast-offset: 4.5rem;
 		}
 	}
 </style>

@@ -1,39 +1,62 @@
 <script lang="ts">
 	import type { PhysicalDiskDto } from '@homelab/shared';
 	import { formatBytes } from '#lib/ui/format.js';
-	import { DISK_HEALTH_LABELS, DISK_KIND_LABELS } from '#lib/storage/storage.js';
+	import Icon from '#lib/ui/Icon.svelte';
+	import { DISK_HEALTH_LABELS, DISK_KIND_LABELS } from './storage.js';
 
 	let {
 		disk
 	}: { disk: Pick<PhysicalDiskDto, 'devPath' | 'model' | 'sizeBytes' | 'kind' | 'health'> } =
 		$props();
+
+	const tone = $derived(
+		disk.health === 'ok' ? 'ok' : disk.health === 'warning' ? 'warn' : undefined
+	);
 </script>
 
 <div class="summary">
-	<div class="head">
+	<span class="icon" aria-hidden="true">
+		<Icon name={disk.kind === 'usb' ? 'plug' : 'disk'} />
+	</span>
+	<div class="text">
 		<h3 class="model">{disk.model ?? 'Modèle inconnu'}</h3>
-		<span class={['health', disk.health]}>
-			<span class="dot" aria-hidden="true"></span>
-			{DISK_HEALTH_LABELS[disk.health]}
-		</span>
+		<p class="meta">
+			<span class="mono">{disk.devPath}</span>
+			<span>·</span>
+			<span>{DISK_KIND_LABELS[disk.kind]}</span>
+			<span>·</span>
+			<span class="num">{formatBytes(disk.sizeBytes)}</span>
+		</p>
+		<span class={['badge', tone]}><span class="dot"></span>{DISK_HEALTH_LABELS[disk.health]}</span>
 	</div>
-	<p class="meta">
-		<span class="mono">{disk.devPath}</span>
-		<span class="pill">{DISK_KIND_LABELS[disk.kind]}</span>
-		<span class="size">{formatBytes(disk.sizeBytes)}</span>
-	</p>
 </div>
 
 <style>
 	.summary {
-		display: grid;
-		gap: var(--space-1);
-	}
-	.head {
 		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
-		gap: var(--space-2);
+		align-items: flex-start;
+		gap: var(--space-3);
+		min-width: 0;
+	}
+	.icon {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 2.25rem;
+		height: 2.25rem;
+		border-radius: 10px;
+		background: var(--surface-2);
+		color: var(--muted);
+	}
+	.text {
+		flex: 1;
+		display: grid;
+		justify-items: start;
+		gap: 2px;
+		min-width: 0;
+	}
+	.badge {
+		margin-top: var(--space-2);
 	}
 	.model {
 		font-size: var(--text-md);
@@ -44,36 +67,8 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2);
-		font-size: var(--text-sm);
-		color: var(--muted);
-	}
-	.size {
-		font-variant-numeric: tabular-nums;
-	}
-
-	.health {
-		--level: var(--muted);
-		flex: none;
-		display: inline-flex;
-		align-items: center;
 		gap: var(--space-1);
 		font-size: var(--text-xs);
 		color: var(--muted);
-		white-space: nowrap;
-	}
-	.health.ok {
-		--level: var(--ok);
-	}
-	.health.warning {
-		--level: var(--warn);
-		color: var(--warn);
-		font-weight: 600;
-	}
-	.dot {
-		width: var(--space-2);
-		height: var(--space-2);
-		border-radius: 50%;
-		background: var(--level);
 	}
 </style>

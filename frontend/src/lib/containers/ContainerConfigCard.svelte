@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatBytes } from '#lib/ui/format.js';
+	import Icon from '#lib/ui/Icon.svelte';
 	import type { ContainerConfigDto } from '@homelab/shared';
 	import ContainerConfigForm from './ContainerConfigForm.svelte';
 
@@ -12,18 +13,20 @@
 	const dns = $derived([config.nameserver, config.searchDomain].filter(Boolean).join(' · '));
 </script>
 
-<section class="card" aria-labelledby="config-title">
-	<header>
-		<h2 id="config-title" class="card-title">Configuration</h2>
+<section class={['card', { editing }]} aria-labelledby="config-title">
+	<header class="card-header">
+		<h2 id="config-title" class="card-title"><Icon name="settings" /> Configuration</h2>
 		{#if !editing}
-			<button type="button" onclick={() => (editing = true)}>Modifier</button>
+			<button type="button" class="btn btn-sm" onclick={() => (editing = true)}>
+				<Icon name="edit" /> Modifier
+			</button>
 		{/if}
 	</header>
 
 	{#if editing}
 		<ContainerConfigForm {name} {config} onclose={() => (editing = false)} />
 	{:else}
-		<dl>
+		<dl class="props">
 			<dt>Nom d’hôte</dt>
 			<dd class="mono">{config.hostname ?? '—'}</dd>
 
@@ -39,11 +42,17 @@
 			<dt>Swap</dt>
 			<dd>{config.swapMb > 0 ? formatBytes(config.swapMb * MB) : 'Aucun'}</dd>
 
+			<dt>Démarrage auto</dt>
+			<dd>
+				{#if config.onBoot}
+					<span class="badge ok">Avec l’hôte</span>
+				{:else}
+					<span class="badge">Manuel</span>
+				{/if}
+			</dd>
+
 			<dt>Type</dt>
 			<dd>{config.unprivileged ? 'Non privilégié' : 'Privilégié'}</dd>
-
-			<dt>Démarrage auto</dt>
-			<dd>{config.onBoot ? 'Oui' : 'Non'}</dd>
 
 			<dt>Options</dt>
 			<dd>
@@ -57,15 +66,6 @@
 					—
 				{/if}
 			</dd>
-
-			{#if config.tags.length > 0}
-				<dt>Tags</dt>
-				<dd>
-					<span class="pills">
-						{#each config.tags as tag (tag)}<span class="pill">{tag}</span>{/each}
-					</span>
-				</dd>
-			{/if}
 
 			{#if dns}
 				<dt>DNS</dt>
@@ -83,37 +83,9 @@
 </section>
 
 <style>
-	header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-	}
-	header button {
-		padding: var(--space-1) var(--space-3);
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--border);
-		background: var(--surface);
-		color: var(--text);
-		font-size: var(--text-sm);
-		cursor: pointer;
-	}
-	header button:hover {
-		background: var(--surface-2);
-	}
-	dl {
-		margin: 0;
-		display: grid;
-		grid-template-columns: 8rem minmax(0, 1fr);
-		gap: var(--space-2) var(--space-3);
-		font-size: var(--text-sm);
-	}
-	dt {
-		color: var(--muted);
-	}
-	dd {
-		margin: 0;
-		overflow-wrap: anywhere;
+	.editing {
+		border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
 	}
 	.pills {
 		display: flex;
@@ -122,12 +94,15 @@
 	}
 	.description {
 		display: grid;
-		gap: var(--space-1);
-		padding-top: var(--space-3);
-		border-top: 1px solid var(--border);
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius);
+		background: var(--surface-2);
+		border: 1px solid var(--border);
 	}
 	.description p {
 		font-size: var(--text-sm);
 		white-space: pre-line;
+		overflow-wrap: anywhere;
 	}
 </style>

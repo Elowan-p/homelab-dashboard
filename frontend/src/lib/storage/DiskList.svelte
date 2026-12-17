@@ -1,90 +1,96 @@
 <script lang="ts">
 	import type { PhysicalDiskDto } from '@homelab/shared';
-	import DiskSummary from './DiskSummary.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
 	import UsageBar from '#lib/ui/UsageBar.svelte';
+	import DiskSummary from './DiskSummary.svelte';
 
 	let { disks }: { disks: PhysicalDiskDto[] } = $props();
 </script>
 
-<section class="disks" aria-labelledby="disks-title">
-	<h2 id="disks-title" class="card-title">Disques physiques</h2>
+{#if disks.length === 0}
+	<div class="card empty">
+		<Icon name="disk" size="1.75rem" />
+		<p>Aucun disque visible.</p>
+	</div>
+{:else}
+	<ul class="disks">
+		{#each disks as disk (disk.devPath)}
+			<li class={['item', { warning: disk.health === 'warning' }]}>
+				<DiskSummary {disk} />
 
-	{#if disks.length === 0}
-		<p class="card muted">Aucun disque visible.</p>
-	{:else}
-		<ul>
-			{#each disks as disk (disk.devPath)}
-				<li class={['card', { warning: disk.health === 'warning' }]}>
-					<DiskSummary {disk} />
+				{#if disk.wearPercent !== null}
+					<UsageBar
+						label="Usure"
+						ariaLabel="Usure de {disk.devPath}"
+						ratio={disk.wearPercent / 100}
+						detail="{disk.wearPercent} %"
+					/>
+				{/if}
 
-					{#if disk.wearPercent !== null}
-						<UsageBar
-							label="Usure"
-							ariaLabel="Usure de {disk.devPath}"
-							ratio={disk.wearPercent / 100}
-							detail="{disk.wearPercent} %"
-						/>
+				<dl class="props">
+					<dt>Utilisation</dt>
+					<dd>{disk.usedBy ?? 'Libre'}</dd>
+					{#if disk.serial}
+						<dt>N° de série</dt>
+						<dd class="mono">{disk.serial}</dd>
 					{/if}
+				</dl>
 
-					<dl>
-						<div>
-							<dt>Utilisation</dt>
-							<dd>{disk.usedBy ?? 'Libre'}</dd>
-						</div>
-						{#if disk.serial}
-							<div>
-								<dt>Numéro de série</dt>
-								<dd class="mono">{disk.serial}</dd>
-							</div>
-						{/if}
-					</dl>
-
-					{#if disk.kind === 'usb' && disk.health === 'unknown'}
-						<p class="note muted">Les boîtiers USB transmettent rarement les données SMART.</p>
-					{/if}
-				</li>
-			{/each}
-		</ul>
-	{/if}
-</section>
+				{#if disk.health === 'warning'}
+					<p class="note warn">
+						<Icon name="alert" /> Le test SMART signale un problème : sauvegardez ce disque et prévoyez
+						son remplacement.
+					</p>
+				{:else if disk.kind === 'usb' && disk.health === 'unknown'}
+					<p class="note">
+						<Icon name="info" /> Les boîtiers USB transmettent rarement les données SMART.
+					</p>
+				{/if}
+			</li>
+		{/each}
+	</ul>
+{/if}
 
 <style>
 	.disks {
-		display: grid;
-		gap: var(--space-3);
-	}
-	ul {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
 		gap: var(--gap);
 	}
-	li.warning {
-		border-color: color-mix(in srgb, var(--warn) 55%, var(--border));
-	}
-
-	dl {
-		margin: 0;
+	.item {
 		display: grid;
-		gap: var(--space-1);
-		font-size: var(--text-sm);
+		gap: var(--space-4);
+		align-content: start;
+		padding: var(--space-4) var(--space-5);
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		box-shadow: var(--shadow-sm);
 	}
-	dl div {
-		display: flex;
-		justify-content: space-between;
-		gap: var(--space-2);
+	.item.warning {
+		border-color: color-mix(in srgb, var(--warn) 50%, var(--border));
+		background: color-mix(in srgb, var(--warn) 5%, var(--surface));
 	}
-	dt {
-		color: var(--muted);
+	.props {
+		grid-template-columns: max-content minmax(0, 1fr);
 	}
-	dd {
-		margin: 0;
+	.props :global(dd) {
 		text-align: right;
-		overflow-wrap: anywhere;
 	}
 	.note {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-2);
 		font-size: var(--text-xs);
+		color: var(--muted);
+	}
+	.note :global(svg) {
+		margin-top: 0.15rem;
+	}
+	.note.warn {
+		color: var(--warn);
 	}
 </style>

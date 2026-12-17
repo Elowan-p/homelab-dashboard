@@ -7,16 +7,22 @@
 	let { data }: PageProps = $props();
 
 	const proxmox = $derived(data.proxmox);
+	const running = $derived(proxmox.online ? proxmox.data.containers.filter((c) => c.running) : []);
 </script>
 
 <svelte:head>
 	<title>Conteneurs · Homelab</title>
 </svelte:head>
 
-<PageHeader kicker={proxmox.online ? `Nœud ${proxmox.data.name}` : undefined} title="Conteneurs" />
+<PageHeader
+	title="Conteneurs"
+	description={proxmox.online
+		? `${running.length} en marche sur ${proxmox.data.containers.length} · nœud ${proxmox.data.name}`
+		: undefined}
+/>
 
 {#if proxmox.online}
-	<ContainerList title="Tous les conteneurs" containers={proxmox.data.containers} />
+	<ContainerList containers={proxmox.data.containers} cpuHistory={data.cpuHistory.containers} />
 {:else}
 	<UnavailablePanel message={proxmox.error} />
 {/if}

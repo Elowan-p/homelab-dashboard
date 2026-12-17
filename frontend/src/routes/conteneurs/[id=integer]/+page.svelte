@@ -3,7 +3,7 @@
 	import ContainerConfigCard from '#lib/containers/ContainerConfigCard.svelte';
 	import ContainerHeader from '#lib/containers/ContainerHeader.svelte';
 	import ContainerHistory from '#lib/containers/ContainerHistory.svelte';
-	import ContainerResources from '#lib/containers/ContainerResources.svelte';
+	import ContainerStats from '#lib/containers/ContainerStats.svelte';
 	import MountPointList from '#lib/containers/MountPointList.svelte';
 	import NetworkInterfaceList from '#lib/containers/NetworkInterfaceList.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
@@ -22,6 +22,8 @@
 {#if container.online}
 	<ContainerHeader container={container.data} />
 
+	<ContainerStats container={container.data} />
+
 	<ContainerHistory
 		id={data.id}
 		metrics={data.metrics}
@@ -31,20 +33,18 @@
 
 	<div class="grid">
 		<div class="column">
-			<ContainerResources container={container.data} />
 			<NetworkInterfaceList container={container.data} />
+			<MountPointList mountPoints={container.data.mountPoints} />
 		</div>
 		<div class="column">
-			<MountPointList mountPoints={container.data.mountPoints} />
 			<ContainerConfigCard name={container.data.name} config={container.data.config} />
 		</div>
 	</div>
 {:else}
-	<PageHeader kicker="Conteneur {data.id}" title="Conteneur {data.id}">
-		{#snippet back()}
-			<a href={resolve('/conteneurs')}>← Conteneurs</a>
-		{/snippet}
-	</PageHeader>
+	<PageHeader
+		title="Conteneur {data.id}"
+		parent={{ href: resolve('/conteneurs'), label: 'Conteneurs' }}
+	/>
 	<UnavailablePanel message={container.error} />
 {/if}
 
@@ -60,7 +60,7 @@
 		gap: var(--gap);
 		min-width: 0;
 	}
-	@media (max-width: 52rem) {
+	@media (max-width: 60rem) {
 		.grid {
 			grid-template-columns: minmax(0, 1fr);
 		}
