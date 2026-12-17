@@ -1,14 +1,18 @@
 <script lang="ts">
 	import '../app.css';
+	import { cubicOut } from 'svelte/easing';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { fly } from 'svelte/transition';
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import StorageAlertBanner from '#lib/storage/StorageAlertBanner.svelte';
 	import ConfirmDialog from '#lib/ui/ConfirmDialog.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import type { IconName } from '#lib/ui/icons.js';
 	import Notifications from '#lib/ui/Notifications.svelte';
+	import PageSkeleton from '#lib/ui/PageSkeleton.svelte';
 	import { REFRESH_SECONDS } from '#lib/ui/refresh.js';
 	import type { LayoutProps } from './$types';
 
@@ -25,8 +29,44 @@
 		{ href: resolve('/stockage'), label: 'Stockage', icon: 'storage', exact: false }
 	];
 
+	/** Page vers laquelle on navigue (autre chemin que l'actuel), sinon `null`. */
+	const destination = $derived.by(() => {
+		const to = navigating.to;
+		if (!to?.route.id || navigating.type === 'leave') return null;
+		return to.url.pathname === page.url.pathname ? null : to;
+	});
+
+	/** L'onglet cliqué s'allume tout de suite, sans attendre la fin du chargement. */
+	const currentPath = $derived(destination?.url.pathname ?? page.url.pathname);
+
 	const isActive = (link: { href: string; exact: boolean }) =>
-		link.exact ? page.url.pathname === link.href : page.url.pathname.startsWith(link.href);
+		link.exact ? currentPath === link.href : currentPath.startsWith(link.href);
+
+	/**
+	 * Le squelette n'apparaît que si le chargement dépasse ce délai : en dessous
+	 * (données préchargées au survol, réponse rapide), il ne ferait que clignoter.
+	 */
+	const SKELETON_DELAY_MS = 150;
+	let slowPath = $state<string | null>(null);
+
+	$effect(() => {
+		const path = destination?.url.pathname;
+		slowPath = null;
+		if (!path) return;
+		const timer = setTimeout(() => (slowPath = path), SKELETON_DELAY_MS);
+		return () => clearTimeout(timer);
+	});
+
+	const skeletonRoute = $derived(
+		destination && slowPath === destination.url.pathname ? destination.route.id : null
+	);
+	/** Change à chaque page (ou squelette) affichée : rejoue l'animation d'entrée. */
+	const viewKey = $derived(skeletonRoute ? `skeleton:${skeletonRoute}` : page.url.pathname);
+	const enter = $derived({
+		y: 10,
+		duration: prefersReducedMotion.current ? 0 : 260,
+		easing: cubicOut
+	});
 
 	const fetchedAt = $derived(page.data.fetchedAt);
 	const updatedLabel = $derived.by(() => {
@@ -164,7 +204,15 @@
 				alerts={data.storageAlerts}
 				showLink={!page.url.pathname.startsWith(resolve('/stockage'))}
 			/>
-			{@render children()}
+			{#key viewKey}
+				<div class="view" in:fly={enter}>
+					{#if skeletonRoute}
+						<PageSkeleton routeId={skeletonRoute} />
+					{:else}
+						{@render children()}
+					{/if}
+				</div>
+			{/key}
 		</main>
 
 		<nav class="tabbar" aria-label="Navigation principale (mobile)">
@@ -374,6 +422,12 @@
 		display: grid;
 		gap: var(--space-4);
 		align-content: start;
+	}
+	.view {
+		display: grid;
+		gap: inherit;
+		align-content: start;
+		min-width: 0;
 	}
 	main.public {
 		min-height: 100dvh;
