@@ -69,3 +69,13 @@ export interface PveLxcInterface {
     prefix?: number;
   }[];
 }
+
+// GET /nodes/{node}/tasks/{upid}/status
+export interface PveTaskStatus {
+  upid: string;
+  type?: string;
+  id?: string;
+  status: 'running' | 'stopped';
+  // Présent une fois la tâche terminée : « OK », « WARNINGS: n » ou le message d'erreur
+  exitstatus?: string;
+}

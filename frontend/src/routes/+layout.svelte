@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
+	import Notifications from '#lib/components/Notifications.svelte';
 	import { REFRESH_SECONDS } from '#lib/refresh.js';
 	import type { LayoutProps } from './$types';
 
@@ -80,6 +81,8 @@
 <main>
 	{@render children()}
 </main>
+
+<Notifications />
 
 <style>
 	.topbar {

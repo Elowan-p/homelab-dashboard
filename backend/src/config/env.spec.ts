@@ -20,6 +20,7 @@ describe('validateEnv', () => {
       PROXMOX_URL: 'https://pve.local:8006',
       PORT: 3000,
       PROXMOX_INSECURE_TLS: false,
+      PROTECTED_VMIDS: [],
     });
   });
 
@@ -27,5 +28,17 @@ describe('validateEnv', () => {
     expect(() =>
       validateEnv({ PROXMOX_URL: 'https://pve.local:8006' }),
     ).toThrow('PROXMOX_NODE, PROXMOX_TOKEN_ID, PROXMOX_TOKEN_SECRET');
+  });
+
+  it('lit la liste des conteneurs protégés', () => {
+    expect(
+      validateEnv({ ...raw, PROTECTED_VMIDS: '100, 101,' }).PROTECTED_VMIDS,
+    ).toEqual([100, 101]);
+  });
+
+  it('refuse de démarrer avec un identifiant protégé invalide', () => {
+    expect(() =>
+      validateEnv({ ...raw, PROTECTED_VMIDS: '100,dashboard' }),
+    ).toThrow('invalide : dashboard');
   });
 });

@@ -6,6 +6,7 @@ import type {
   NetworkInterfaceDto,
   NodeOverviewDto,
   StorageSummaryDto,
+  TaskStatusDto,
 } from '@homelab/shared';
 import type {
   PveLxc,
@@ -14,6 +15,7 @@ import type {
   PveLxcStatus,
   PveNodeStatus,
   PveStorage,
+  PveTaskStatus,
 } from './proxmox.types.js';
 
 const toPercent = (fraction = 0) => Math.round(fraction * 1000) / 10;
@@ -193,5 +195,28 @@ export function presentContainerDetail(
     interfaces: presentInterfaces(config, interfaces ?? []),
     mountPoints: presentMountPoints(config),
     config: presentContainerConfig(config),
+  };
+}
+
+// UPID:{nœud}:{pid}:{pstart}:{début}:{type}:{id}:{utilisateur}: — ex. UPID:pve:0001A2B3:0C4D5E6F:6763F0A1:vzstart:105:dash@pve!ops:
+const UPID_PATTERN =
+  /^UPID:([A-Za-z0-9.-]+):[0-9A-F]{8,}:[0-9A-F]{8,}:[0-9A-F]{8,}:[\w-]+:[^:/\s]*:[^:/\s]+:$/;
+
+// Nœud qui a lancé la tâche, ou null si la chaîne n'est pas un UPID
+export function upidNode(upid: string): string | null {
+  return UPID_PATTERN.exec(upid)?.[1] ?? null;
+}
+
+// Une tâche réussie se termine par « OK », ou « WARNINGS: n » si elle a abouti avec des avertissements
+export function presentTaskStatus(task: PveTaskStatus): TaskStatusDto {
+  if (task.status === 'running') {
+    return { taskId: task.upid, state: 'running', error: null };
+  }
+  const exit = task.exitstatus ?? '';
+  const ok = exit === 'OK' || exit.startsWith('WARNINGS');
+  return {
+    taskId: task.upid,
+    state: ok ? 'ok' : 'error',
+    error: ok ? null : exit || 'La tâche a échoué sans message',
   };
 }

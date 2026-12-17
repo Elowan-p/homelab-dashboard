@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import type { ContainerHeaderDto } from '#lib/types.js';
 	import { formatUptime } from '#lib/format.js';
+	import ContainerActions from './ContainerActions.svelte';
 	import PageHeader from './PageHeader.svelte';
 
 	let { container }: { container: ContainerHeaderDto } = $props();
@@ -19,6 +20,7 @@
 		{#if container.running}
 			<span class="muted uptime">depuis {formatUptime(container.uptimeSeconds)}</span>
 		{/if}
+		<ContainerActions name={container.name} running={container.running} />
 	{/snippet}
 </PageHeader>
 

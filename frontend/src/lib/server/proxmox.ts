@@ -1,10 +1,19 @@
-import type { ContainerDetailDto, NodeOverviewDto } from '#lib/types.js';
+import type {
+	ContainerAction,
+	ContainerActionResultDto,
+	ContainerDetailDto,
+	NodeOverviewDto,
+	TaskStatusDto
+} from '#lib/types.js';
 
 export type BackendResult<T> =
 	{ online: true; data: T } | { online: false; error: string; status: number | null };
 
 const OVERVIEW_TIMEOUT_MS = 8_000;
 const CONTAINER_TIMEOUT_MS = 12_000;
+// Le backend fait deux appels à Proxmox (liste puis action), chacun limité à 5 s
+const ACTION_TIMEOUT_MS = 12_000;
+const TASK_TIMEOUT_MS = 8_000;
 
 export function getProxmoxOverview(
 	fetch: typeof globalThis.fetch,
@@ -21,13 +30,45 @@ export function getContainerDetail(
 	return requestBackend(fetch, `${apiUrl}/api/proxmox/containers/${id}`, CONTAINER_TIMEOUT_MS);
 }
 
+export function runContainerAction(
+	fetch: typeof globalThis.fetch,
+	apiUrl: string,
+	id: number,
+	action: ContainerAction
+): Promise<BackendResult<ContainerActionResultDto>> {
+	return requestBackend(
+		fetch,
+		`${apiUrl}/api/proxmox/containers/${id}/actions`,
+		ACTION_TIMEOUT_MS,
+		{
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ action })
+		}
+	);
+}
+
+export function getTaskStatus(
+	fetch: typeof globalThis.fetch,
+	apiUrl: string,
+	taskId: string
+): Promise<BackendResult<TaskStatusDto>> {
+	// L'UPID contient des « : » (et parfois un « @ ») : on l'encode pour qu'il tienne dans un seul segment d'URL
+	return requestBackend(
+		fetch,
+		`${apiUrl}/api/proxmox/tasks/${encodeURIComponent(taskId)}`,
+		TASK_TIMEOUT_MS
+	);
+}
+
 async function requestBackend<T>(
 	fetch: typeof globalThis.fetch,
 	url: string,
-	timeoutMs: number
+	timeoutMs: number,
+	init: RequestInit = {}
 ): Promise<BackendResult<T>> {
 	try {
-		const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+		const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
 		if (!res.ok) {
 			return { online: false, error: await readErrorMessage(res), status: res.status };
 		}

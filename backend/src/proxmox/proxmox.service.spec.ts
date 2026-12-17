@@ -1,4 +1,7 @@
 import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Logger,
   NotFoundException,
   ServiceUnavailableException,
@@ -20,6 +23,7 @@ const env: Env = {
   PROXMOX_TOKEN_ID: 'dash@pve!ro',
   PROXMOX_TOKEN_SECRET: 's3cret',
   PROXMOX_INSECURE_TLS: false,
+  PROTECTED_VMIDS: [100],
 };
 
 const config = {
@@ -28,38 +32,39 @@ const config = {
 
 const LXC = '/api2/json/nodes/pve/lxc';
 
+let previousDispatcher: Dispatcher;
+let agent: MockAgent;
+let service: ProxmoxService;
+
+// Sans PROXMOX_INSECURE_TLS, le service ne fixe pas de dispatcher : fetch d'undici passe par le dispatcher global
+beforeEach(() => {
+  previousDispatcher = getGlobalDispatcher();
+  agent = new MockAgent();
+  agent.disableNetConnect();
+  setGlobalDispatcher(agent);
+  service = new ProxmoxService(config);
+  vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+  vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
+});
+
+afterEach(async () => {
+  setGlobalDispatcher(previousDispatcher);
+  await agent.close();
+  vi.restoreAllMocks();
+});
+
+const proxmox = () => agent.get(env.PROXMOX_URL);
+
+const reply = (path: string, data: unknown) =>
+  proxmox()
+    .intercept({
+      path: `${LXC}${path}`,
+      method: 'GET',
+      headers: { authorization: 'PVEAPIToken=dash@pve!ro=s3cret' },
+    })
+    .reply(200, { data });
+
 describe('ProxmoxService.getContainer', () => {
-  let previousDispatcher: Dispatcher;
-  let agent: MockAgent;
-  let service: ProxmoxService;
-
-  // Sans PROXMOX_INSECURE_TLS, le service ne fixe pas de dispatcher : fetch d'undici passe par le dispatcher global
-  beforeEach(() => {
-    previousDispatcher = getGlobalDispatcher();
-    agent = new MockAgent();
-    agent.disableNetConnect();
-    setGlobalDispatcher(agent);
-    service = new ProxmoxService(config);
-    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
-  });
-
-  afterEach(async () => {
-    setGlobalDispatcher(previousDispatcher);
-    await agent.close();
-    vi.restoreAllMocks();
-  });
-
-  const proxmox = () => agent.get(env.PROXMOX_URL);
-
-  const reply = (path: string, data: unknown) =>
-    proxmox()
-      .intercept({
-        path: `${LXC}${path}`,
-        method: 'GET',
-        headers: { authorization: 'PVEAPIToken=dash@pve!ro=s3cret' },
-      })
-      .reply(200, { data });
-
   it('assemble la fiche d’un conteneur en marche, avec ses montages et ses IP', async () => {
     reply('', [
       { vmid: 101, name: 'adguard', status: 'running' },
@@ -150,6 +155,121 @@ describe('ProxmoxService.getContainer', () => {
 
     await expect(service.getContainer(105)).rejects.toBeInstanceOf(
       ServiceUnavailableException,
+    );
+  });
+});
+
+describe('ProxmoxService.runAction', () => {
+  const UPID =
+    'UPID:pve:0001A2B3:0C4D5E6F:6763F0A1:vzshutdown:105:dash@pve!ro:';
+
+  it('lance l’action par un POST et renvoie l’identifiant de la tâche', async () => {
+    reply('', [{ vmid: 105, status: 'running' }]);
+    proxmox()
+      .intercept({
+        path: `${LXC}/105/status/shutdown`,
+        method: 'POST',
+        headers: { authorization: 'PVEAPIToken=dash@pve!ro=s3cret' },
+      })
+      .reply(200, { data: UPID });
+
+    await expect(service.runAction(105, 'shutdown')).resolves.toEqual({
+      taskId: UPID,
+    });
+    agent.assertNoPendingInterceptors();
+  });
+
+  it('renvoie 409 sans rien lancer quand on démarre un conteneur déjà en marche', async () => {
+    reply('', [{ vmid: 105, status: 'running' }]);
+
+    const action = service.runAction(105, 'start');
+
+    await expect(action).rejects.toBeInstanceOf(ConflictException);
+    await expect(action).rejects.toThrow('déjà démarré');
+  });
+
+  it('renvoie 403 sans appeler Proxmox pour un conteneur protégé', async () => {
+    // disableNetConnect : le moindre appel à Proxmox ferait échouer le test avec une autre erreur
+    await expect(service.runAction(100, 'reboot')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it('renvoie 403 avec un message clair quand le jeton n’a pas les droits', async () => {
+    reply('', [{ vmid: 105, status: 'stopped' }]);
+    // Le vrai Proxmox précise la raison dans la ligne de statut (« Permission check failed … ») ;
+    // MockAgent ne sait envoyer que le texte standard « Forbidden », repris entre parenthèses
+    proxmox()
+      .intercept({ path: `${LXC}/105/status/start`, method: 'POST' })
+      .reply(403, { data: null });
+
+    const action = service.runAction(105, 'start');
+
+    await expect(action).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(action).rejects.toThrow(
+      "Proxmox refuse : le jeton du dashboard n'a pas les droits nécessaires (Forbidden)",
+    );
+  });
+
+  it('renvoie 404 pour un conteneur absent du nœud', async () => {
+    reply('', [{ vmid: 101, status: 'running' }]);
+
+    await expect(service.runAction(105, 'stop')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+});
+
+describe('ProxmoxService.getTask', () => {
+  const UPID = 'UPID:pve:0001A2B3:0C4D5E6F:6763F0A1:vzstart:105:dash@pve!ro:';
+  // Les « : » et le « @ » éventuel de l'UPID sont encodés dans le chemin envoyé à Proxmox
+  const TASK_PATH = `/api2/json/nodes/pve/tasks/${encodeURIComponent(UPID)}/status`;
+
+  const replyTask = (data: unknown) =>
+    proxmox()
+      .intercept({ path: TASK_PATH, method: 'GET' })
+      .reply(200, { data });
+
+  it('signale une tâche en cours', async () => {
+    replyTask({ upid: UPID, status: 'running' });
+
+    await expect(service.getTask(UPID)).resolves.toEqual({
+      taskId: UPID,
+      state: 'running',
+      error: null,
+    });
+  });
+
+  it('signale une tâche terminée avec succès', async () => {
+    replyTask({ upid: UPID, status: 'stopped', exitstatus: 'OK' });
+
+    await expect(service.getTask(UPID)).resolves.toEqual({
+      taskId: UPID,
+      state: 'ok',
+      error: null,
+    });
+  });
+
+  it('remonte le message d’une tâche en erreur', async () => {
+    replyTask({
+      upid: UPID,
+      status: 'stopped',
+      exitstatus: "startup for container '105' failed",
+    });
+
+    await expect(service.getTask(UPID)).resolves.toEqual({
+      taskId: UPID,
+      state: 'error',
+      error: "startup for container '105' failed",
+    });
+  });
+
+  it.each([
+    ['une chaîne quelconque', '../../nodes/pve/status'],
+    ['une tâche d’un autre nœud', UPID.replace(':pve:', ':pve2:')],
+  ])('renvoie 400 sans appeler Proxmox pour %s', async (_label, taskId) => {
+    await expect(service.getTask(taskId)).rejects.toBeInstanceOf(
+      BadRequestException,
     );
   });
 });

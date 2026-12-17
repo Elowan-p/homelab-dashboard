@@ -1,4 +1,7 @@
 import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -6,11 +9,20 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Agent, fetch } from 'undici';
-import type { ContainerDetailDto, NodeOverviewDto } from '@homelab/shared';
+import {
+  allowedActions,
+  type ContainerAction,
+  type ContainerActionResultDto,
+  type ContainerDetailDto,
+  type NodeOverviewDto,
+  type TaskStatusDto,
+} from '@homelab/shared';
 import type { Env } from '../config/env.js';
 import {
   presentContainerDetail,
   presentNodeOverview,
+  presentTaskStatus,
+  upidNode,
 } from './proxmox.presenter.js';
 import type {
   PveLxc,
@@ -20,6 +32,7 @@ import type {
   PveNodeStatus,
   PveResponse,
   PveStorage,
+  PveTaskStatus,
 } from './proxmox.types.js';
 
 @Injectable()
@@ -28,12 +41,16 @@ export class ProxmoxService {
   private readonly baseUrl: string;
   private readonly node: string;
   private readonly authHeader: string;
+  private readonly protectedVmids: ReadonlySet<number>;
   private readonly dispatcher?: Agent;
 
   constructor(config: ConfigService<Env, true>) {
     this.baseUrl = `${config.get('PROXMOX_URL', { infer: true })}/api2/json`;
     this.node = config.get('PROXMOX_NODE', { infer: true });
     this.authHeader = `PVEAPIToken=${config.get('PROXMOX_TOKEN_ID', { infer: true })}=${config.get('PROXMOX_TOKEN_SECRET', { infer: true })}`;
+    this.protectedVmids = new Set(
+      config.get('PROTECTED_VMIDS', { infer: true }),
+    );
     if (config.get('PROXMOX_INSECURE_TLS', { infer: true })) {
       this.dispatcher = new Agent({ connect: { rejectUnauthorized: false } });
     }
@@ -41,9 +58,9 @@ export class ProxmoxService {
 
   async getOverview(): Promise<NodeOverviewDto> {
     const [status, lxcs, storages] = await Promise.all([
-      this.get<PveNodeStatus>(`/nodes/${this.node}/status`),
-      this.get<PveLxc[]>(`/nodes/${this.node}/lxc`),
-      this.get<PveStorage[]>(`/nodes/${this.node}/storage`),
+      this.request<PveNodeStatus>(`/nodes/${this.node}/status`),
+      this.request<PveLxc[]>(`/nodes/${this.node}/lxc`),
+      this.request<PveStorage[]>(`/nodes/${this.node}/storage`),
     ]);
 
     return presentNodeOverview(this.node, status, lxcs, storages);
@@ -51,21 +68,14 @@ export class ProxmoxService {
 
   async getContainer(id: number): Promise<ContainerDetailDto> {
     const base = `/nodes/${this.node}/lxc`;
-    // Proxmox répond 500 (et non 404) pour un vmid inconnu : on vérifie d'abord la liste des conteneurs du nœud
-    const lxcs = await this.get<PveLxc[]>(base);
-    const summary = lxcs.find((lxc) => Number(lxc.vmid) === id);
-    if (!summary) {
-      throw new NotFoundException(
-        `Conteneur ${id} introuvable sur le nœud ${this.node}`,
-      );
-    }
+    const summary = await this.findContainer(id);
 
     const [status, config, interfaces] = await Promise.all([
-      this.get<PveLxcStatus>(`${base}/${id}/status/current`),
-      this.get<PveLxcConfig>(`${base}/${id}/config`),
+      this.request<PveLxcStatus>(`${base}/${id}/status/current`),
+      this.request<PveLxcConfig>(`${base}/${id}/config`),
       // Les interfaces ne se lisent que sur un conteneur en marche ; leur échec ne bloque pas la fiche
       summary.status === 'running'
-        ? this.get<PveLxcInterface[]>(`${base}/${id}/interfaces`).catch(
+        ? this.request<PveLxcInterface[]>(`${base}/${id}/interfaces`).catch(
             () => null,
           )
         : Promise.resolve(null),
@@ -74,24 +84,97 @@ export class ProxmoxService {
     return presentContainerDetail(status, config, interfaces);
   }
 
-  private async get<T>(path: string): Promise<T> {
+  // Lance l'action et rend la main tout de suite : Proxmox l'exécute en tâche de fond, suivie par getTask
+  async runAction(
+    id: number,
+    action: ContainerAction,
+  ): Promise<ContainerActionResultDto> {
+    // Vérifié avant tout appel à Proxmox : le dashboard ne doit pas pouvoir couper son propre conteneur
+    if (this.protectedVmids.has(id)) {
+      throw new ForbiddenException(
+        `Le conteneur ${id} est protégé : le dashboard n'agit pas dessus`,
+      );
+    }
+
+    const summary = await this.findContainer(id);
+    const running = summary.status === 'running';
+    if (!allowedActions(running).includes(action)) {
+      throw new ConflictException(
+        `Action « ${action} » impossible : le conteneur ${id} est déjà ${running ? 'démarré' : 'arrêté'}`,
+      );
+    }
+
+    const taskId = await this.request<string>(
+      `/nodes/${this.node}/lxc/${id}/status/${action}`,
+      'POST',
+    );
+    this.logger.log(
+      `Action ${action} sur le conteneur ${id} : tâche ${taskId}`,
+    );
+    return { taskId };
+  }
+
+  async getTask(taskId: string): Promise<TaskStatusDto> {
+    // L'UPID est renvoyé tel quel à Proxmox : on refuse tout ce qui n'est pas une tâche de ce nœud
+    if (upidNode(taskId) !== this.node) {
+      throw new BadRequestException(
+        `Identifiant de tâche invalide pour le nœud ${this.node}`,
+      );
+    }
+    const task = await this.request<PveTaskStatus>(
+      `/nodes/${this.node}/tasks/${encodeURIComponent(taskId)}/status`,
+    );
+    return presentTaskStatus(task);
+  }
+
+  // Proxmox répond 500 (et non 404) pour un vmid inconnu : on vérifie d'abord la liste des conteneurs du nœud
+  private async findContainer(id: number): Promise<PveLxc> {
+    const lxcs = await this.request<PveLxc[]>(`/nodes/${this.node}/lxc`);
+    const summary = lxcs.find((lxc) => Number(lxc.vmid) === id);
+    if (!summary) {
+      throw new NotFoundException(
+        `Conteneur ${id} introuvable sur le nœud ${this.node}`,
+      );
+    }
+    return summary;
+  }
+
+  private async request<T>(
+    path: string,
+    method: 'GET' | 'POST' = 'GET',
+  ): Promise<T> {
+    let res;
     try {
-      const res = await fetch(`${this.baseUrl}${path}`, {
+      res = await fetch(`${this.baseUrl}${path}`, {
+        method,
         headers: { Authorization: this.authHeader },
         dispatcher: this.dispatcher,
         signal: AbortSignal.timeout(5000),
       });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status} sur ${path}`);
+      if (res.ok) {
+        const body = (await res.json()) as PveResponse<T>;
+        return body.data;
       }
-      const body = (await res.json()) as PveResponse<T>;
-      return body.data;
     } catch (err) {
       this.logger.error(
-        `Appel Proxmox échoué : ${path}`,
+        `Appel Proxmox échoué : ${method} ${path}`,
         err instanceof Error ? err.stack : err,
       );
       throw new ServiceUnavailableException('Proxmox injoignable');
     }
+
+    // Proxmox donne la raison dans la ligne de statut, ex. « Permission check failed (/vms/105, VM.PowerMgmt) »
+    const reason = res.statusText ? ` (${res.statusText})` : '';
+    this.logger.error(
+      `Proxmox a répondu ${res.status}${reason} : ${method} ${path}`,
+    );
+    if (res.status === 403) {
+      throw new ForbiddenException(
+        `Proxmox refuse : le jeton du dashboard n'a pas les droits nécessaires${reason}`,
+      );
+    }
+    throw new ServiceUnavailableException(
+      `Proxmox a répondu en erreur (HTTP ${res.status})${reason}`,
+    );
   }
 }

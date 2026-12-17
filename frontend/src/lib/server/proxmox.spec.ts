@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NodeOverviewDto } from '#lib/types.js';
-import { getContainerDetail, getProxmoxOverview } from './proxmox.js';
+import { getContainerDetail, getProxmoxOverview, getTaskStatus } from './proxmox.js';
 
 const API = 'http://backend.test';
 
@@ -95,5 +95,22 @@ describe('getContainerDetail', () => {
 			error: 'Le backend ne répond pas',
 			status: null
 		});
+	});
+});
+
+describe('getTaskStatus', () => {
+	it('encode l’UPID, qui contient des « : », dans un seul segment d’URL', async () => {
+		const fetchMock = fetchReturning(Response.json({ taskId: 'x', state: 'running', error: null }));
+
+		await getTaskStatus(
+			fetchMock,
+			API,
+			'UPID:pve:0001A2B3:0C4D5E6F:6763F0A1:vzstart:105:root@pam:'
+		);
+
+		expect(fetchMock).toHaveBeenCalledWith(
+			`${API}/api/proxmox/tasks/UPID%3Apve%3A0001A2B3%3A0C4D5E6F%3A6763F0A1%3Avzstart%3A105%3Aroot%40pam%3A`,
+			expect.anything()
+		);
 	});
 });

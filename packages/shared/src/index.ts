@@ -1,3 +1,5 @@
-export type * from './common.js';
-export type * from './preferences.js';
-export type * from './proxmox.js';
+// Extensions .ts : Node charge ce paquet tel quel (sans build) en retirant les types
+export type * from './common.ts';
+export type * from './preferences.ts';
+export type * from './proxmox.ts';
+export * from './actions.ts';
