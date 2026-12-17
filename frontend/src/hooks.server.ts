@@ -20,10 +20,14 @@ const BACKEND_ORIGIN = new URL(API_URL).origin;
 
 const isPublic = (pathname: string) => pathname === LOGIN_PATH;
 
+/** Routes appelées en JavaScript : suivi des tâches et remontage d'un stockage. */
+const isJsonRoute = (pathname: string) =>
+	pathname.startsWith('/taches/') || /^\/stockage\/[^/]+\/remonter$/.test(pathname);
+
 /**
  * Lit la session et renvoie vers `/connexion` si elle manque ou a expiré.
- * La route de suivi des tâches, appelée en JavaScript, reçoit un 401 JSON
- * au lieu d'une redirection.
+ * Les routes appelées en JavaScript reçoivent un 401 JSON au lieu d'une
+ * redirection.
  */
 export const handle: Handle = async ({ event, resolve }) => {
 	const token = event.cookies.get(SESSION_COOKIE);
@@ -34,7 +38,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.token = user ? (token ?? null) : null;
 
 	if (!user && !isPublic(event.url.pathname)) {
-		if (event.url.pathname.startsWith('/taches/')) {
+		if (isJsonRoute(event.url.pathname)) {
 			return json({ message: 'Session expirée : reconnectez-vous' }, { status: 401 });
 		}
 		redirect(303, event.request.method === 'GET' ? loginUrl(event.url) : LOGIN_PATH);

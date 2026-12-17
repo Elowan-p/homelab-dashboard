@@ -4,11 +4,12 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
+	import StorageAlertBanner from '#lib/storage/StorageAlertBanner.svelte';
 	import Notifications from '#lib/ui/Notifications.svelte';
 	import { REFRESH_SECONDS } from '#lib/ui/refresh.js';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { children, data }: LayoutProps = $props();
 	let refreshing = $state(false);
 
 	const links = [
@@ -85,6 +86,12 @@
 </header>
 
 <main>
+	{#if user}
+		<StorageAlertBanner
+			alerts={data.storageAlerts}
+			showLink={!page.url.pathname.startsWith(resolve('/stockage'))}
+		/>
+	{/if}
 	{@render children()}
 </main>
 

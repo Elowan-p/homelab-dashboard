@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import RemountButton from './RemountButton.svelte';
 	import type { StorageAlert } from './storage.js';
 
-	let { alerts }: { alerts: StorageAlert[] } = $props();
+	let { alerts, showLink = true }: { alerts: StorageAlert[]; showLink?: boolean } = $props();
 </script>
 
 {#if alerts.length > 0}
@@ -11,13 +12,24 @@
 		<ul>
 			{#each alerts as alert (alert.name)}
 				<li>
-					<strong class="mono">{alert.name}</strong>
-					{alert.path ? 'démonté' : 'inactif'}
-					{#if alert.path}<span class="path mono">({alert.path})</span>{/if}
+					<div class="text">
+						<p>
+							<strong class="mono">{alert.name}</strong>
+							{alert.problem === 'unmounted' ? 'démonté' : 'inaccessible'}
+							{#if alert.path}<span class="path mono">({alert.path})</span>{/if}
+						</p>
+						{#if alert.problem === 'unmounted'}
+							<p class="hint">
+								Les conteneurs qui utilisent ce dossier voient un dossier vide jusqu’à ce que le
+								disque soit remonté.
+							</p>
+						{/if}
+					</div>
+					{#if alert.remountable}<RemountButton name={alert.name} path={alert.path} />{/if}
 				</li>
 			{/each}
 		</ul>
-		<a href={resolve('/stockage')}>Voir le stockage</a>
+		{#if showLink}<a href={resolve('/stockage')}>Voir le stockage</a>{/if}
 	</section>
 {/if}
 
@@ -28,8 +40,8 @@
 		justify-content: space-between;
 		align-items: center;
 		gap: var(--space-2) var(--space-4);
-		background: color-mix(in srgb, var(--warn) 12%, var(--surface));
-		border: 1px solid color-mix(in srgb, var(--warn) 50%, var(--border));
+		background: color-mix(in srgb, var(--critical) 12%, var(--surface));
+		border: 1px solid color-mix(in srgb, var(--critical) 55%, var(--border));
 		border-radius: var(--radius);
 		padding: var(--space-3) var(--space-5);
 	}
@@ -38,16 +50,23 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: var(--space-1);
+		gap: var(--space-2);
 	}
-	li::before {
+	li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-4);
+	}
+	.text > p:first-child::before {
 		content: '⚠ ';
-		color: var(--warn);
+		color: var(--critical);
 	}
 	strong {
-		color: var(--warn);
+		color: var(--critical);
 	}
-	.path {
+	.path,
+	.hint {
 		color: var(--muted);
 		font-size: var(--text-sm);
 	}

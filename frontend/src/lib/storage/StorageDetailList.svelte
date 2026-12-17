@@ -1,16 +1,11 @@
 <script lang="ts">
 	import type { StorageDetailDto } from '@homelab/shared';
 	import { formatBytes, usageRatio } from '#lib/ui/format.js';
-	import { contentLabel } from '#lib/storage/storage.js';
+	import { contentLabel, STORAGE_PROBLEM_LABELS, storageProblem } from '#lib/storage/storage.js';
+	import RemountButton from '#lib/storage/RemountButton.svelte';
 	import UsageBar from '#lib/ui/UsageBar.svelte';
 
 	let { storages }: { storages: StorageDetailDto[] } = $props();
-
-	const status = (storage: StorageDetailDto) => {
-		if (!storage.enabled) return 'Désactivé';
-		if (!storage.active) return storage.isMountpoint ? 'Démonté' : 'Inactif';
-		return null;
-	};
 </script>
 
 <section class="card" aria-labelledby="storage-details-title">
@@ -21,12 +16,16 @@
 	{:else}
 		<ul>
 			{#each storages as storage (storage.name)}
-				{@const state = status(storage)}
-				<li class={{ inactive: state !== null, alert: storage.enabled && !storage.active }}>
+				{@const problem = storageProblem(storage)}
+				<li
+					class={{ inactive: problem !== null, alert: problem !== null && problem !== 'disabled' }}
+				>
 					<div class="head">
 						<span class="name mono">{storage.name}</span>
 						<span class="pills">
-							{#if state}<span class="pill state">{state}</span>{/if}
+							{#if problem}
+								<span class="pill state">{STORAGE_PROBLEM_LABELS[problem]}</span>
+							{/if}
 							{#if storage.isMountpoint}<span class="pill">Point de montage</span>{/if}
 							<span class="pill">{storage.type}</span>
 						</span>
@@ -36,7 +35,11 @@
 						<p class="path mono">{storage.path}</p>
 					{/if}
 
-					{#if state === null && storage.usage}
+					{#if storage.remountable}
+						<div><RemountButton name={storage.name} path={storage.path} /></div>
+					{/if}
+
+					{#if problem === null && storage.usage}
 						<UsageBar
 							label="Occupation"
 							ariaLabel="Occupation de {storage.name}"
@@ -45,7 +48,7 @@
 								storage.usage.totalBytes
 							)}"
 						/>
-					{:else if state === null}
+					{:else if problem === null}
 						<p class="muted note">Pas de données d’occupation</p>
 					{/if}
 
@@ -107,6 +110,8 @@
 	}
 	li.alert .state {
 		color: var(--critical);
-		border-color: color-mix(in srgb, var(--critical) 45%, var(--border));
+		font-weight: 600;
+		background: color-mix(in srgb, var(--critical) 14%, var(--surface));
+		border-color: color-mix(in srgb, var(--critical) 55%, var(--border));
 	}
 </style>

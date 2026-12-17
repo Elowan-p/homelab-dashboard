@@ -28,6 +28,8 @@ export const TEST_ENV: Env = {
   AUTH_PASSWORD_HASH: '$scrypt$test',
   AUTH_JWT_SECRET: 'x'.repeat(32),
   AUTH_SESSION_TTL: '12h',
+  REMOUNT_SSH_TARGET: null,
+  REMOUNT_SSH_KEY: null,
 };
 
 /** En-tête d'authentification attendu pour {@link TEST_ENV}. */

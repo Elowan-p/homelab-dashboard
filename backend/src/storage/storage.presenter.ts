@@ -44,21 +44,47 @@ function presentIsMountpoint(raw: string | number | undefined): boolean {
   return value !== '' && !DISABLED_VALUES.has(value);
 }
 
+/** Répertoire du stockage, `null` s'il n'en a pas (LVM, ZFS…). */
+const storagePath = (config: PveStorageConfig | undefined) =>
+  config?.path ?? config?.mountpoint ?? null;
+
+/**
+ * Point de montage à remonter quand le stockage est démonté : `is_mountpoint`
+ * lui-même s'il donne un chemin (stockage dans un sous-dossier du disque),
+ * sinon le répertoire du stockage. `null` si ce n'est pas un point de montage.
+ */
+export function presentMountTarget(
+  config: PveStorageConfig | undefined,
+): string | null {
+  if (!presentIsMountpoint(config?.is_mountpoint)) return null;
+  const raw = String(config?.is_mountpoint).trim();
+  return raw.startsWith('/') ? raw : storagePath(config);
+}
+
 /**
  * Détail d'un stockage.
  *
  * @param storage - Stockage vu par le nœud.
  * @param config - Sa configuration, `undefined` si `/storage` ne le liste pas.
+ * @param remountEnabled - `true` si le remontage par SSH est configuré.
  */
 export function presentStorageDetail(
   storage: PveNodeStorage,
   config: PveStorageConfig | undefined,
+  remountEnabled = false,
 ): StorageDetailDto {
+  const summary = presentStorage(storage);
+  const enabled = storage.enabled !== 0;
   return {
-    ...presentStorage(storage),
-    enabled: storage.enabled !== 0,
-    path: config?.path ?? config?.mountpoint ?? null,
+    ...summary,
+    enabled,
+    path: storagePath(config),
     isMountpoint: presentIsMountpoint(config?.is_mountpoint),
+    remountable:
+      remountEnabled &&
+      enabled &&
+      !summary.active &&
+      presentMountTarget(config) !== null,
     content: splitList(storage.content ?? config?.content),
   };
 }
@@ -67,9 +93,12 @@ export function presentStorageDetail(
 export function presentStorageDetails(
   storages: PveNodeStorage[],
   configs: PveStorageConfig[],
+  remountEnabled = false,
 ): StorageDetailDto[] {
   const byName = new Map(configs.map((c) => [c.storage, c]));
-  return storages.map((s) => presentStorageDetail(s, byName.get(s.storage)));
+  return storages.map((s) =>
+    presentStorageDetail(s, byName.get(s.storage), remountEnabled),
+  );
 }
 
 /** Résultats SMART considérés comme sains. */

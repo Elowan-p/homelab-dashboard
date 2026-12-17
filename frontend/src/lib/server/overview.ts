@@ -6,10 +6,8 @@
  */
 import type { ServerLoadEvent } from '@sveltejs/kit';
 import { toSparkline, type SparklinePoint } from '#lib/metrics/history.js';
-import { storageAlerts, type StorageAlert } from '#lib/storage/storage.js';
 import { getContainerMetrics } from './containers.js';
 import { getNodeMetrics, getOverview } from './node.js';
-import { getStorages } from './storage.js';
 
 /** Partie de l'événement SvelteKit dont les chargements ont besoin. */
 type OverviewEvent = Pick<ServerLoadEvent, 'fetch' | 'depends'>;
@@ -36,16 +34,12 @@ export interface CpuHistory {
 
 /**
  * Vue d'ensemble complétée par l'historique CPU du nœud et des conteneurs
- * démarrés, et par les alertes de stockage. Un historique indisponible est
- * simplement omis : la page s'affiche quand même.
+ * démarrés. Un historique indisponible est simplement omis : la page
+ * s'affiche quand même.
  */
 export async function loadOverviewWithHistory(event: OverviewEvent) {
 	const { fetch } = event;
-	const [overview, node, storages] = await Promise.all([
-		loadOverview(event),
-		getNodeMetrics(fetch, 'hour'),
-		getStorages(fetch)
-	]);
+	const [overview, node] = await Promise.all([loadOverview(event), getNodeMetrics(fetch, 'hour')]);
 
 	const running = overview.proxmox.online
 		? overview.proxmox.data.containers.filter((c) => c.running)
@@ -64,7 +58,5 @@ export async function loadOverviewWithHistory(event: OverviewEvent) {
 		)
 	};
 
-	const alerts: StorageAlert[] = storages.online ? storageAlerts(storages.data) : [];
-
-	return { ...overview, cpuHistory, storageAlerts: alerts };
+	return { ...overview, cpuHistory };
 }

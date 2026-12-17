@@ -2,7 +2,6 @@
 	import ContainerList from '#lib/containers/ContainerList.svelte';
 	import NodeCard from '#lib/node/NodeCard.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
-	import StorageAlertBanner from '#lib/storage/StorageAlertBanner.svelte';
 	import StorageList from '#lib/storage/StorageList.svelte';
 	import UnavailablePanel from '#lib/ui/UnavailablePanel.svelte';
 	import type { PageProps } from './$types';
@@ -19,7 +18,6 @@
 <PageHeader title="Vue d’ensemble" />
 
 {#if proxmox.online}
-	<StorageAlertBanner alerts={data.storageAlerts} />
 	<NodeCard node={proxmox.data} cpuHistory={data.cpuHistory.node} />
 	<div class="columns">
 		<ContainerList containers={proxmox.data.containers} cpuHistory={data.cpuHistory.containers} />

@@ -23,6 +23,13 @@ export interface Env {
   AUTH_JWT_SECRET: string;
   /** Durée d'une session : `30m`, `12h`, `7d`… (12h par défaut). */
   AUTH_SESSION_TTL: string;
+  /**
+   * Remontage des disques par SSH sur l'hôte : `utilisateur@hôte`, ou
+   * `ssh://utilisateur@hôte:port`. `null` désactive le bouton « Remonter ».
+   */
+  REMOUNT_SSH_TARGET: string | null;
+  /** Chemin de la clé privée SSH dédiée au remontage, obligatoire avec la cible. */
+  REMOUNT_SSH_KEY: string | null;
 }
 
 /** Variables sans valeur par défaut : leur absence empêche le démarrage. */
@@ -66,7 +73,38 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     AUTH_PASSWORD_HASH: parsePasswordHash(raw.AUTH_PASSWORD_HASH),
     AUTH_JWT_SECRET: parseJwtSecret(raw.AUTH_JWT_SECRET),
     AUTH_SESSION_TTL: parseTtl(raw.AUTH_SESSION_TTL),
+    ...parseRemount(raw.REMOUNT_SSH_TARGET, raw.REMOUNT_SSH_KEY),
   };
+}
+
+/** Texte nettoyé, `null` s'il est absent ou vide. */
+const optionalText = (raw: unknown) =>
+  typeof raw === 'string' && raw.trim() ? raw.trim() : null;
+
+/**
+ * La cible et la clé vont ensemble. La cible est passée telle quelle à `ssh` :
+ * elle ne doit ni commencer par `-` (option) ni contenir d'espace.
+ */
+function parseRemount(
+  rawTarget: unknown,
+  rawKey: unknown,
+): Pick<Env, 'REMOUNT_SSH_TARGET' | 'REMOUNT_SSH_KEY'> {
+  const target = optionalText(rawTarget);
+  const key = optionalText(rawKey);
+  if (target === null) {
+    return { REMOUNT_SSH_TARGET: null, REMOUNT_SSH_KEY: null };
+  }
+  if (target.startsWith('-') || /\s/.test(target) || !target.includes('@')) {
+    throw new Error(
+      `REMOUNT_SSH_TARGET doit être de la forme utilisateur@hôte (reçu : ${target})`,
+    );
+  }
+  if (key === null) {
+    throw new Error(
+      'REMOUNT_SSH_KEY doit donner le chemin de la clé privée quand REMOUNT_SSH_TARGET est défini',
+    );
+  }
+  return { REMOUNT_SSH_TARGET: target, REMOUNT_SSH_KEY: key };
 }
 
 function parsePasswordHash(raw: unknown): string {

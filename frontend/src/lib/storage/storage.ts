@@ -5,15 +5,45 @@
  */
 import type { DiskHealth, DiskKind, StorageDetailDto } from '@homelab/shared';
 
-/** Stockage activé mais inaccessible, signalé par le bandeau d'alerte. */
-export type StorageAlert = Pick<StorageDetailDto, 'name' | 'path'>;
+/**
+ * État d'un stockage qui ne fonctionne pas normalement :
+ * - `disabled` : désactivé volontairement dans Proxmox, sans alerte ;
+ * - `unmounted` : point de montage déclaré (`is_mountpoint`) mais rien n'y est
+ *   monté. Les conteneurs qui partagent ce dossier y voient un dossier vide ;
+ * - `unreachable` : inactif pour une autre raison (partage réseau injoignable…).
+ */
+export type StorageProblem = 'disabled' | 'unmounted' | 'unreachable';
+
+/** Problème d'un stockage, `null` s'il fonctionne. */
+export function storageProblem(storage: StorageDetailDto): StorageProblem | null {
+	if (!storage.enabled) return 'disabled';
+	if (!storage.active) return storage.isMountpoint ? 'unmounted' : 'unreachable';
+	return null;
+}
+
+/** Libellé court de chaque problème, pour les badges. */
+export const STORAGE_PROBLEM_LABELS: Record<StorageProblem, string> = {
+	disabled: 'Désactivé',
+	unmounted: 'Démonté',
+	unreachable: 'Inaccessible'
+};
+
+/** Stockage activé mais inutilisable, signalé par le bandeau d'alerte. */
+export interface StorageAlert extends Pick<StorageDetailDto, 'name' | 'path' | 'remountable'> {
+	problem: Exclude<StorageProblem, 'disabled'>;
+}
 
 /**
- * Stockages activés mais inaccessibles (disque débranché, partage injoignable),
+ * Stockages activés mais inutilisables (disque démonté, partage injoignable),
  * signalés par un bandeau en haut des pages.
  */
 export function storageAlerts(storages: StorageDetailDto[]): StorageAlert[] {
-	return storages.filter((s) => s.enabled && !s.active).map(({ name, path }) => ({ name, path }));
+	return storages.flatMap((storage) => {
+		const problem = storageProblem(storage);
+		if (problem === null || problem === 'disabled') return [];
+		const { name, path, remountable } = storage;
+		return [{ name, path, remountable, problem }];
+	});
 }
 
 /** Libellé de chaque technologie de disque. */

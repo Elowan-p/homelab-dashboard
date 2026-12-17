@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import {
   type Dispatcher,
@@ -177,6 +178,22 @@ describe('Actions sur les conteneurs (e2e)', () => {
 
     it('renvoie 400 pour un identifiant qui n’est pas un UPID du nœud', async () => {
       await api.get('/api/proxmox/tasks/pas-une-tache').expect(400);
+    });
+  });
+
+  describe('POST /api/proxmox/storages/:name/remount', () => {
+    it('exige une session', async () => {
+      await request(app.getHttpServer())
+        .post('/api/proxmox/storages/STOREX/remount')
+        .expect(401);
+    });
+
+    it('renvoie 503 sans appeler Proxmox quand le remontage SSH n’est pas configuré', async () => {
+      const res = await api
+        .post('/api/proxmox/storages/STOREX/remount')
+        .expect(503);
+
+      expect(res.body.message).toContain('REMOUNT_SSH_TARGET');
     });
   });
 });

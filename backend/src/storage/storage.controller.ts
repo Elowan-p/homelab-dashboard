@@ -1,4 +1,11 @@
-import { Controller, Get } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+} from '@nestjs/common';
 import type { PhysicalDiskDto, StorageDetailDto } from '@homelab/shared';
 import { StorageService } from './storage.service.js';
 
@@ -17,5 +24,18 @@ export class StorageController {
   @Get('storages')
   getStorages(): Promise<StorageDetailDto[]> {
     return this.storage.getStorages();
+  }
+
+  /**
+   * `POST /api/proxmox/storages/:name/remount` : remonte sur l'hôte le point
+   * de montage d'un stockage démonté, et répond 204 une fois que Proxmox le
+   * voit de nouveau actif.
+   *
+   * @param name - Nom du stockage Proxmox.
+   */
+  @Post('storages/:name/remount')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remount(@Param('name') name: string): Promise<void> {
+    return this.storage.remount(name);
   }
 }

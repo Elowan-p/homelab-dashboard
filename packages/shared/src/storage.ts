@@ -19,6 +19,11 @@ export interface StorageDetailDto extends StorageSummaryDto {
   path: string | null;
   /** `true` si Proxmox doit vérifier que `path` est bien un point de montage. */
   isMountpoint: boolean;
+  /**
+   * `true` si le dashboard peut le remonter : point de montage activé mais
+   * démonté, et remontage par SSH configuré (`POST …/storages/:name/remount`).
+   */
+  remountable: boolean;
   /** Types de contenu admis : `images`, `rootdir`, `backup`… */
   content: string[];
 }

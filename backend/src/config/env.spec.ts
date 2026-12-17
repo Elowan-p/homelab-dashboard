@@ -62,4 +62,39 @@ describe('validateEnv', () => {
       validateEnv({ ...raw, PROTECTED_VMIDS: '100,dashboard' }),
     ).toThrow('invalide : dashboard');
   });
+
+  describe('remontage SSH', () => {
+    it('est désactivé par défaut', () => {
+      expect(validateEnv(raw)).toMatchObject({
+        REMOUNT_SSH_TARGET: null,
+        REMOUNT_SSH_KEY: null,
+      });
+    });
+
+    it('lit la cible et la clé ensemble', () => {
+      expect(
+        validateEnv({
+          ...raw,
+          REMOUNT_SSH_TARGET: ' root@192.168.1.10 ',
+          REMOUNT_SSH_KEY: '/etc/homelab/remount_key',
+        }),
+      ).toMatchObject({
+        REMOUNT_SSH_TARGET: 'root@192.168.1.10',
+        REMOUNT_SSH_KEY: '/etc/homelab/remount_key',
+      });
+    });
+
+    it('exige la clé avec la cible, et refuse une cible qui serait une option', () => {
+      expect(() =>
+        validateEnv({ ...raw, REMOUNT_SSH_TARGET: 'root@pve' }),
+      ).toThrow('REMOUNT_SSH_KEY');
+      expect(() =>
+        validateEnv({
+          ...raw,
+          REMOUNT_SSH_TARGET: '-oProxyCommand=x@pve',
+          REMOUNT_SSH_KEY: '/k',
+        }),
+      ).toThrow('REMOUNT_SSH_TARGET');
+    });
+  });
 });

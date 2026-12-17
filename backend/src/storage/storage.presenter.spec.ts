@@ -3,6 +3,7 @@ import {
   presentDiskHealth,
   presentDisks,
   presentStorage,
+  presentMountTarget,
   presentStorageDetails,
 } from './storage.presenter.js';
 
@@ -170,6 +171,7 @@ describe('presentStorageDetails', () => {
         enabled: true,
         path: '/var/lib/vz',
         isMountpoint: false,
+        remountable: false,
         content: ['iso', 'vztmpl', 'backup'],
       },
     ]);
@@ -205,6 +207,7 @@ describe('presentStorageDetails', () => {
       enabled: true,
       path: '/mnt/storex',
       isMountpoint: true,
+      remountable: false,
       content: ['backup'],
     });
   });
@@ -244,5 +247,51 @@ describe('presentStorageDetails', () => {
         content: [],
       }),
     ]);
+  });
+});
+
+describe('presentMountTarget', () => {
+  it('remonte le répertoire du stockage, ou le chemin donné par is_mountpoint', () => {
+    const config = { storage: 's', type: 'dir', path: '/mnt/storex/media' };
+    expect(presentMountTarget({ ...config, is_mountpoint: 'yes' })).toBe(
+      '/mnt/storex/media',
+    );
+    expect(
+      presentMountTarget({ ...config, is_mountpoint: '/mnt/storex' }),
+    ).toBe('/mnt/storex');
+    expect(presentMountTarget({ ...config, is_mountpoint: 'no' })).toBeNull();
+    expect(presentMountTarget(undefined)).toBeNull();
+  });
+});
+
+describe('remountable', () => {
+  const config = {
+    storage: 'STOREX',
+    type: 'dir',
+    path: '/mnt/storex',
+    is_mountpoint: 'yes',
+  };
+  const remountable = (
+    node: { active: 0 | 1; enabled?: 0 | 1 },
+    remountEnabled = true,
+    cfg: typeof config | { storage: string; type: string } = config,
+  ) =>
+    presentStorageDetails(
+      [{ storage: 'STOREX', type: 'dir', ...node }],
+      [cfg],
+      remountEnabled,
+    )[0].remountable;
+
+  it('propose de remonter un point de montage activé mais démonté', () => {
+    expect(remountable({ active: 0, enabled: 1 })).toBe(true);
+  });
+
+  it('ne le propose ni monté, ni désactivé, ni sans is_mountpoint, ni sans SSH', () => {
+    expect(remountable({ active: 1 })).toBe(false);
+    expect(remountable({ active: 0, enabled: 0 })).toBe(false);
+    expect(
+      remountable({ active: 0 }, true, { storage: 'STOREX', type: 'dir' }),
+    ).toBe(false);
+    expect(remountable({ active: 0 }, false)).toBe(false);
   });
 });
