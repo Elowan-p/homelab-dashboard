@@ -2,6 +2,7 @@ import type {
   ContainerConfigDto,
   ContainerDetailDto,
   ContainerSummaryDto,
+  MetricPointDto,
   MountPointDto,
   NetworkInterfaceDto,
   NodeOverviewDto,
@@ -12,7 +13,9 @@ import type {
   PveLxc,
   PveLxcConfig,
   PveLxcInterface,
+  PveLxcRrdPoint,
   PveLxcStatus,
+  PveNodeRrdPoint,
   PveNodeStatus,
   PveStorage,
   PveTaskStatus,
@@ -219,4 +222,77 @@ export function presentTaskStatus(task: PveTaskStatus): TaskStatusDto {
     state: ok ? 'ok' : 'error',
     error: ok ? null : exit || 'La tâche a échoué sans message',
   };
+}
+
+// Ligne d'historique commune au conteneur et au nœud, une fois leurs noms de champs alignés
+interface RrdSample {
+  time: number;
+  cpu?: number;
+  memUsed?: number;
+  memTotal?: number;
+  netIn?: number;
+  netOut?: number;
+}
+
+const isMeasured = (value: number | undefined): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+// Un point sans mesure (ou incomplet) est retiré : le tracer à 0 dessinerait une chute qui n'a pas eu lieu
+function presentMetricPoint(sample: RrdSample): MetricPointDto | null {
+  const { cpu, memUsed, memTotal, netIn, netOut } = sample;
+  if (
+    !isMeasured(cpu) ||
+    !isMeasured(memUsed) ||
+    !isMeasured(memTotal) ||
+    !isMeasured(netIn) ||
+    !isMeasured(netOut)
+  ) {
+    return null;
+  }
+  return {
+    time: sample.time * 1000,
+    cpuPercent: toPercent(cpu),
+    // Proxmox donne des moyennes sur l'intervalle : on arrondit à l'octet
+    memory: {
+      usedBytes: Math.round(memUsed),
+      totalBytes: Math.round(memTotal),
+    },
+    netInBytesPerSecond: Math.round(netIn),
+    netOutBytesPerSecond: Math.round(netOut),
+  };
+}
+
+const presentMetrics = (samples: RrdSample[]): MetricPointDto[] =>
+  samples
+    .map(presentMetricPoint)
+    .filter((point): point is MetricPointDto => point !== null);
+
+export function presentContainerMetrics(
+  points: PveLxcRrdPoint[],
+): MetricPointDto[] {
+  return presentMetrics(
+    points.map((p) => ({
+      time: p.time,
+      cpu: p.cpu,
+      memUsed: p.mem,
+      memTotal: p.maxmem,
+      netIn: p.netin,
+      netOut: p.netout,
+    })),
+  );
+}
+
+export function presentNodeMetrics(
+  points: PveNodeRrdPoint[],
+): MetricPointDto[] {
+  return presentMetrics(
+    points.map((p) => ({
+      time: p.time,
+      cpu: p.cpu,
+      memUsed: p.memused,
+      memTotal: p.memtotal,
+      netIn: p.netin,
+      netOut: p.netout,
+    })),
+  );
 }

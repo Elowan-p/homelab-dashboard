@@ -79,3 +79,25 @@ export interface PveTaskStatus {
   // Présent une fois la tâche terminée : « OK », « WARNINGS: n » ou le message d'erreur
   exitstatus?: string;
 }
+
+// GET /nodes/{node}/lxc/{vmid}/rrddata et /nodes/{node}/rrddata, une ligne par intervalle.
+// Une ligne sans mesure (conteneur arrêté, nœud éteint) ne contient que « time » : les autres champs sont absents.
+interface PveRrdPoint {
+  // Secondes depuis l'epoch
+  time: number;
+  // Fraction entre 0 et 1 (des cœurs alloués pour un conteneur, de tout le nœud sinon)
+  cpu?: number;
+  // Octets par seconde, moyennés sur l'intervalle
+  netin?: number;
+  netout?: number;
+}
+
+export interface PveLxcRrdPoint extends PveRrdPoint {
+  mem?: number;
+  maxmem?: number;
+}
+
+export interface PveNodeRrdPoint extends PveRrdPoint {
+  memused?: number;
+  memtotal?: number;
+}

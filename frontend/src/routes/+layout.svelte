@@ -20,11 +20,12 @@
 	const isActive = (link: (typeof links)[number]) =>
 		link.exact ? page.url.pathname === link.href : page.url.pathname.startsWith(link.href);
 
+	const user = $derived(page.data.user);
 	const fetchedAt = $derived(page.data.fetchedAt);
 	const updatedAt = $derived(fetchedAt && new Date(fetchedAt).toLocaleTimeString('fr-FR'));
 
 	async function refresh() {
-		if (refreshing) return;
+		if (refreshing || !user) return;
 		refreshing = true;
 		try {
 			await invalidate('app:proxmox');
@@ -53,28 +54,35 @@
 	<div class="topbar-inner">
 		<a class="brand" href={resolve('/')}>Homelab</a>
 
-		<nav aria-label="Navigation principale">
-			<ul>
-				{#each links as link (link.href)}
-					<li>
-						<a href={link.href} aria-current={isActive(link) ? 'page' : undefined}>{link.label}</a>
-					</li>
-				{/each}
-			</ul>
-		</nav>
+		{#if user}
+			<nav aria-label="Navigation principale">
+				<ul>
+					{#each links as link (link.href)}
+						<li>
+							<a href={link.href} aria-current={isActive(link) ? 'page' : undefined}>
+								{link.label}
+							</a>
+						</li>
+					{/each}
+				</ul>
+			</nav>
 
-		<div class="status">
-			{#if fetchedAt}
-				<p class="updated">
-					<span class="label">Mis à jour à</span>
-					<time datetime={fetchedAt}>{updatedAt}</time>
-				</p>
-			{/if}
-			<button type="button" onclick={refresh} disabled={refreshing} aria-busy={refreshing}>
-				<span class={['icon', { spinning: refreshing }]} aria-hidden="true">↻</span>
-				{refreshing ? 'Actualisation…' : 'Actualiser'}
-			</button>
-		</div>
+			<div class="status">
+				{#if fetchedAt}
+					<p class="updated">
+						<span class="label">Mis à jour à</span>
+						<time datetime={fetchedAt}>{updatedAt}</time>
+					</p>
+				{/if}
+				<button type="button" onclick={refresh} disabled={refreshing} aria-busy={refreshing}>
+					<span class={['icon', { spinning: refreshing }]} aria-hidden="true">↻</span>
+					{refreshing ? 'Actualisation…' : 'Actualiser'}
+				</button>
+				<form method="POST" action={resolve('/deconnexion')}>
+					<button type="submit" title="Connecté en tant que {user.username}">Se déconnecter</button>
+				</form>
+			</div>
+		{/if}
 	</div>
 </header>
 

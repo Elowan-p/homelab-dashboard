@@ -21,6 +21,16 @@ describe('waitForTask', () => {
 		expect(fetchMock).toHaveBeenCalledWith(URL, { cache: 'no-store' });
 	});
 
+	it('s’arrête quand la session a expiré en cours de suivi', async () => {
+		// fetch a suivi la redirection du serveur vers la page de connexion
+		const loginPage = new Response('<html></html>', { status: 200 });
+		Object.defineProperty(loginPage, 'redirected', { value: true });
+
+		expect(
+			await waitForTask(vi.fn<typeof fetch>().mockResolvedValue(loginPage), URL, { sleep: noSleep })
+		).toEqual({ state: 'error', message: 'Session expirée : reconnectez-vous' });
+	});
+
 	it('remonte le message de Proxmox quand la tâche échoue', async () => {
 		const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(task('error', 'CT is locked'));
 

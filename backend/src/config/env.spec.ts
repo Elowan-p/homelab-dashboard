@@ -5,6 +5,9 @@ const raw = {
   PROXMOX_NODE: 'pve',
   PROXMOX_TOKEN_ID: 'root@pam!dashboard',
   PROXMOX_TOKEN_SECRET: 'the-secret',
+  AUTH_USERNAME: 'admin',
+  AUTH_PASSWORD_HASH: '$scrypt$ln=17,r=8,p=1$salt$hash',
+  AUTH_JWT_SECRET: 'x'.repeat(32),
 };
 
 describe('validateEnv', () => {
@@ -27,7 +30,25 @@ describe('validateEnv', () => {
   it('liste les variables obligatoires manquantes', () => {
     expect(() =>
       validateEnv({ PROXMOX_URL: 'https://pve.local:8006' }),
-    ).toThrow('PROXMOX_NODE, PROXMOX_TOKEN_ID, PROXMOX_TOKEN_SECRET');
+    ).toThrow(
+      'PROXMOX_NODE, PROXMOX_TOKEN_ID, PROXMOX_TOKEN_SECRET, AUTH_USERNAME, AUTH_PASSWORD_HASH, AUTH_JWT_SECRET',
+    );
+  });
+
+  it('refuse un mot de passe en clair à la place du hash', () => {
+    expect(() =>
+      validateEnv({ ...raw, AUTH_PASSWORD_HASH: 'motdepasse' }),
+    ).toThrow('AUTH_PASSWORD_HASH doit être un hash scrypt');
+  });
+
+  it('refuse un secret JWT trop court', () => {
+    expect(() => validateEnv({ ...raw, AUTH_JWT_SECRET: 'court' })).toThrow(
+      'AUTH_JWT_SECRET doit faire au moins 32 octets',
+    );
+  });
+
+  it('connecte pour 12 h par défaut', () => {
+    expect(validateEnv(raw).AUTH_SESSION_TTL).toBe('12h');
   });
 
   it('lit la liste des conteneurs protégés', () => {

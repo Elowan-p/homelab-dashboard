@@ -14,12 +14,16 @@ import {
   type ContainerAction,
   type ContainerActionResultDto,
   type ContainerDetailDto,
+  type MetricPointDto,
+  type MetricsTimeframe,
   type NodeOverviewDto,
   type TaskStatusDto,
 } from '@homelab/shared';
 import type { Env } from '../config/env.js';
 import {
   presentContainerDetail,
+  presentContainerMetrics,
+  presentNodeMetrics,
   presentNodeOverview,
   presentTaskStatus,
   upidNode,
@@ -28,12 +32,18 @@ import type {
   PveLxc,
   PveLxcConfig,
   PveLxcInterface,
+  PveLxcRrdPoint,
   PveLxcStatus,
+  PveNodeRrdPoint,
   PveNodeStatus,
   PveResponse,
   PveStorage,
   PveTaskStatus,
 } from './proxmox.types.js';
+
+// Moyennes par intervalle (cf=AVERAGE) : Proxmox renvoie environ 70 points quelle que soit la période
+const rrdQuery = (timeframe: MetricsTimeframe) =>
+  new URLSearchParams({ timeframe, cf: 'AVERAGE' }).toString();
 
 @Injectable()
 export class ProxmoxService {
@@ -82,6 +92,24 @@ export class ProxmoxService {
     ]);
 
     return presentContainerDetail(status, config, interfaces);
+  }
+
+  async getContainerMetrics(
+    id: number,
+    timeframe: MetricsTimeframe,
+  ): Promise<MetricPointDto[]> {
+    await this.findContainer(id);
+    const points = await this.request<PveLxcRrdPoint[]>(
+      `/nodes/${this.node}/lxc/${id}/rrddata?${rrdQuery(timeframe)}`,
+    );
+    return presentContainerMetrics(points);
+  }
+
+  async getNodeMetrics(timeframe: MetricsTimeframe): Promise<MetricPointDto[]> {
+    const points = await this.request<PveNodeRrdPoint[]>(
+      `/nodes/${this.node}/rrddata?${rrdQuery(timeframe)}`,
+    );
+    return presentNodeMetrics(points);
   }
 
   // Lance l'action et rend la main tout de suite : Proxmox l'exécute en tâche de fond, suivie par getTask

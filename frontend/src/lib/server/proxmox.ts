@@ -1,7 +1,11 @@
+import { redirect } from '@sveltejs/kit';
 import type {
 	ContainerAction,
 	ContainerActionResultDto,
 	ContainerDetailDto,
+	LoginResponseDto,
+	MetricPointDto,
+	MetricsTimeframe,
 	NodeOverviewDto,
 	TaskStatusDto
 } from '#lib/types.js';
@@ -14,6 +18,11 @@ const CONTAINER_TIMEOUT_MS = 12_000;
 // Le backend fait deux appels à Proxmox (liste puis action), chacun limité à 5 s
 const ACTION_TIMEOUT_MS = 12_000;
 const TASK_TIMEOUT_MS = 8_000;
+// Conteneur : liste puis historique, deux appels à Proxmox ; nœud : un seul
+const CONTAINER_METRICS_TIMEOUT_MS = 12_000;
+const NODE_METRICS_TIMEOUT_MS = 8_000;
+// Le hash scrypt prend environ 0,3 s côté backend
+const LOGIN_TIMEOUT_MS = 8_000;
 
 export function getProxmoxOverview(
 	fetch: typeof globalThis.fetch,
@@ -28,6 +37,31 @@ export function getContainerDetail(
 	id: number
 ): Promise<BackendResult<ContainerDetailDto>> {
 	return requestBackend(fetch, `${apiUrl}/api/proxmox/containers/${id}`, CONTAINER_TIMEOUT_MS);
+}
+
+export function getContainerMetrics(
+	fetch: typeof globalThis.fetch,
+	apiUrl: string,
+	id: number,
+	timeframe: MetricsTimeframe
+): Promise<BackendResult<MetricPointDto[]>> {
+	return requestBackend(
+		fetch,
+		`${apiUrl}/api/proxmox/containers/${id}/metrics?timeframe=${timeframe}`,
+		CONTAINER_METRICS_TIMEOUT_MS
+	);
+}
+
+export function getNodeMetrics(
+	fetch: typeof globalThis.fetch,
+	apiUrl: string,
+	timeframe: MetricsTimeframe
+): Promise<BackendResult<MetricPointDto[]>> {
+	return requestBackend(
+		fetch,
+		`${apiUrl}/api/proxmox/node/metrics?timeframe=${timeframe}`,
+		NODE_METRICS_TIMEOUT_MS
+	);
 }
 
 export function runContainerAction(
@@ -61,7 +95,33 @@ export function getTaskStatus(
 	);
 }
 
+// Le seul appel qui part sans jeton : un 401 y veut dire « mauvais identifiants », pas « session expirée »
+export function login(
+	fetch: typeof globalThis.fetch,
+	apiUrl: string,
+	username: string,
+	password: string
+): Promise<BackendResult<LoginResponseDto>> {
+	return fetchBackend(fetch, `${apiUrl}/api/auth/login`, LOGIN_TIMEOUT_MS, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ username, password })
+	});
+}
+
 async function requestBackend<T>(
+	fetch: typeof globalThis.fetch,
+	url: string,
+	timeoutMs: number,
+	init: RequestInit = {}
+): Promise<BackendResult<T>> {
+	const result = await fetchBackend<T>(fetch, url, timeoutMs, init);
+	// Jeton refusé par le backend : handleFetch a effacé le cookie, on renvoie vers la connexion
+	if (!result.online && result.status === 401) redirect(303, '/connexion');
+	return result;
+}
+
+async function fetchBackend<T>(
 	fetch: typeof globalThis.fetch,
 	url: string,
 	timeoutMs: number,

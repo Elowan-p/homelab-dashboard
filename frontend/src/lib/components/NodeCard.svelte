@@ -1,9 +1,16 @@
 <script lang="ts">
-	import type { NodeHeaderDto } from '#lib/types.js';
+	import type { NodeHeaderDto, SparklinePointDto } from '#lib/types.js';
 	import { formatBytes, formatPercent, formatUptime, usageRatio } from '#lib/format.js';
+	import Sparkline from './Sparkline.svelte';
 	import UsageBar from './UsageBar.svelte';
 
-	let { node }: { node: NodeHeaderDto } = $props();
+	interface Props {
+		node: NodeHeaderDto;
+		/** CPU de la dernière heure, sous la jauge ; absent ou null : pas de courbe */
+		cpuHistory?: SparklinePointDto[] | null;
+	}
+
+	let { node, cpuHistory = null }: Props = $props();
 </script>
 
 <section class="card" aria-labelledby="node-title">
@@ -19,11 +26,16 @@
 	</header>
 
 	<div class="meters">
-		<UsageBar
-			label="Processeur"
-			ratio={node.cpuPercent / 100}
-			detail={formatPercent(node.cpuPercent)}
-		/>
+		<div class="cpu">
+			<UsageBar
+				label="Processeur"
+				ratio={node.cpuPercent / 100}
+				detail={formatPercent(node.cpuPercent)}
+			/>
+			{#if cpuHistory}
+				<Sparkline points={cpuHistory} label="CPU du nœud sur la dernière heure" />
+			{/if}
+		</div>
 		<UsageBar
 			label="Mémoire"
 			ratio={usageRatio(node.memory)}
@@ -58,5 +70,11 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
 		gap: var(--space-4) var(--space-8);
+		align-items: start;
+	}
+	.cpu {
+		display: grid;
+		gap: var(--space-2);
+		--sparkline-height: 2rem;
 	}
 </style>

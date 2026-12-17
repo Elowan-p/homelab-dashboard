@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { applyAction, enhance, type SubmitFunction } from '$app/forms';
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { notify } from '#lib/notifications.svelte.js';
@@ -75,6 +75,11 @@
 					notify('error', result.data?.message ?? `L’action a échoué (erreur ${result.status})`);
 				} else if (result.type === 'error') {
 					notify('error', result.error.message);
+				} else if (result.type === 'redirect') {
+					// Session expirée : le serveur renvoie vers la page de connexion
+					notify('error', 'Session expirée : reconnectez-vous');
+					await applyAction(result);
+					return;
 				}
 			} finally {
 				pending = null;

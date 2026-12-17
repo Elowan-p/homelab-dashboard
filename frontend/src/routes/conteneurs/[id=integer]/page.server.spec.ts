@@ -5,8 +5,77 @@ vi.mock('$app/env/private', () => ({ API_URL: 'http://backend.test' }));
 
 type LoadEvent = Parameters<typeof load>[0];
 
-const runLoad = (fetch: typeof globalThis.fetch, id = '105') =>
-	load({ fetch, params: { id }, depends: vi.fn() } as unknown as LoadEvent);
+const runLoad = (fetch: typeof globalThis.fetch, id = '105', search = '') =>
+	load({
+		fetch,
+		params: { id },
+		url: new URL(`http://dashboard.test/conteneurs/${id}${search}`),
+		depends: vi.fn()
+	} as unknown as LoadEvent);
+
+const urlOf = (input: string | URL | Request) =>
+	input instanceof Request ? input.url : input.toString();
+
+// Répond selon la route demandée, quel que soit l’ordre des appels parallèles
+const routedFetch = (routes: Record<string, () => Response>) =>
+	vi.fn<typeof fetch>((input) => {
+		const { pathname } = new URL(urlOf(input));
+		const reply = routes[pathname];
+		if (!reply) throw new Error(`Route non prévue : ${pathname}`);
+		return Promise.resolve(reply());
+	});
+
+describe('historique de la fiche conteneur', () => {
+	const detail = () => Response.json({ id: 105, name: 'jellyfin' });
+	const points = [
+		{
+			time: 1_734_000_000_000,
+			cpuPercent: 4.4,
+			memory: { usedBytes: 1, totalBytes: 2 },
+			netInBytesPerSecond: 3,
+			netOutBytesPerSecond: 4
+		}
+	];
+
+	it('demande la période choisie dans l’URL', async () => {
+		const fetchMock = routedFetch({
+			'/api/proxmox/containers/105': detail,
+			'/api/proxmox/containers/105/metrics': () => Response.json(points)
+		});
+
+		const data = await runLoad(fetchMock, '105', '?periode=semaine');
+
+		expect(fetchMock).toHaveBeenCalledWith(
+			'http://backend.test/api/proxmox/containers/105/metrics?timeframe=week',
+			expect.anything()
+		);
+		expect(data).toMatchObject({ timeframe: 'week', metrics: { online: true, data: points } });
+	});
+
+	it('prend la dernière heure pour une période inconnue', async () => {
+		const fetchMock = routedFetch({
+			'/api/proxmox/containers/105': detail,
+			'/api/proxmox/containers/105/metrics': () => Response.json(points)
+		});
+
+		expect(await runLoad(fetchMock, '105', '?periode=decennie')).toMatchObject({
+			timeframe: 'hour'
+		});
+	});
+
+	it('affiche la fiche même si l’historique est indisponible', async () => {
+		const fetchMock = routedFetch({
+			'/api/proxmox/containers/105': detail,
+			'/api/proxmox/containers/105/metrics': () =>
+				Response.json({ statusCode: 503, message: 'Proxmox injoignable' }, { status: 503 })
+		});
+
+		expect(await runLoad(fetchMock)).toMatchObject({
+			container: { online: true },
+			metrics: { online: false, error: 'Proxmox injoignable' }
+		});
+	});
+});
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -63,6 +132,19 @@ describe('chargement de la fiche conteneur', () => {
 		).rejects.toMatchObject({
 			status: 404
 		});
+	});
+});
+
+describe('session refusée par le backend', () => {
+	it('renvoie vers la page de connexion', async () => {
+		const unauthorized = Response.json(
+			{ statusCode: 401, message: 'Unauthorized' },
+			{ status: 401 }
+		);
+
+		await expect(
+			runLoad(vi.fn<typeof fetch>().mockResolvedValue(unauthorized))
+		).rejects.toMatchObject({ status: 303, location: '/connexion' });
 	});
 });
 

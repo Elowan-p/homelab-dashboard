@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, formatPercent, formatUptime, usageLevel, usageRatio } from './format.js';
+import {
+	formatBytes,
+	formatPercent,
+	formatRate,
+	formatUptime,
+	usageLevel,
+	usageRatio
+} from './format.js';
 
 // Intl insère des espaces insécables (U+00A0, U+202F) : on les normalise pour des assertions lisibles
 const plain = (s: string) => s.replace(/\s/g, ' ');
@@ -46,5 +53,11 @@ describe('usageLevel', () => {
 		expect(usageLevel(0.74)).toBe('ok');
 		expect(usageLevel(0.75)).toBe('warn');
 		expect(usageLevel(0.9)).toBe('critical');
+	});
+});
+
+describe('formatRate', () => {
+	it('ajoute « /s » à la taille', () => {
+		expect(plain(formatRate(1536))).toBe('1,5 Ko/s');
 	});
 });

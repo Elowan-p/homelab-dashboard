@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import ContainerConfigCard from '#lib/components/ContainerConfigCard.svelte';
 	import ContainerHeader from '#lib/components/ContainerHeader.svelte';
+	import ContainerHistory from '#lib/components/ContainerHistory.svelte';
 	import ContainerResources from '#lib/components/ContainerResources.svelte';
 	import MountPointList from '#lib/components/MountPointList.svelte';
 	import NetworkInterfaceList from '#lib/components/NetworkInterfaceList.svelte';
@@ -20,6 +21,13 @@
 
 {#if container.online}
 	<ContainerHeader container={container.data} />
+
+	<ContainerHistory
+		id={data.id}
+		metrics={data.metrics}
+		timeframe={data.timeframe}
+		fetchedAt={Date.parse(data.fetchedAt)}
+	/>
 
 	<div class="grid">
 		<div class="column">

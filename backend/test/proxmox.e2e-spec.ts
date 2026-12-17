@@ -1,14 +1,19 @@
-import type { ContainerDetailDto, NodeOverviewDto } from '@homelab/shared';
+import type {
+  ContainerDetailDto,
+  MetricPointDto,
+  MetricsTimeframe,
+  NodeOverviewDto,
+} from '@homelab/shared';
 import {
   type INestApplication,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { signedInAgent } from './auth.helpers.js';
 import { ProxmoxService } from '../src/proxmox/proxmox.service.js';
 
 const overview: NodeOverviewDto = {
@@ -31,10 +36,17 @@ const overview: NodeOverviewDto = {
 
 describe('Proxmox (e2e)', () => {
   let app: INestApplication<App>;
+  let api: Awaited<ReturnType<typeof signedInAgent>>;
   // Le service est remplacé : on teste la route telle que le front la voit, sans appeler Proxmox
   const proxmox = {
     getOverview: vi.fn<() => Promise<NodeOverviewDto>>(),
     getContainer: vi.fn<(id: number) => Promise<ContainerDetailDto>>(),
+    getContainerMetrics:
+      vi.fn<
+        (id: number, timeframe: MetricsTimeframe) => Promise<MetricPointDto[]>
+      >(),
+    getNodeMetrics:
+      vi.fn<(timeframe: MetricsTimeframe) => Promise<MetricPointDto[]>>(),
   };
 
   beforeAll(async () => {
@@ -45,6 +57,7 @@ describe('Proxmox (e2e)', () => {
 
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
+    api = await signedInAgent(app);
   });
 
   afterAll(async () => {
@@ -54,9 +67,7 @@ describe('Proxmox (e2e)', () => {
   it('GET /api/proxmox/overview renvoie la vue du nœud', async () => {
     proxmox.getOverview.mockResolvedValueOnce(overview);
 
-    const res = await request(app.getHttpServer())
-      .get('/api/proxmox/overview')
-      .expect(200);
+    const res = await api.get('/api/proxmox/overview').expect(200);
 
     expect(res.body).toEqual(overview);
   });
@@ -66,9 +77,7 @@ describe('Proxmox (e2e)', () => {
       new ServiceUnavailableException('Proxmox injoignable'),
     );
 
-    const res = await request(app.getHttpServer())
-      .get('/api/proxmox/overview')
-      .expect(503);
+    const res = await api.get('/api/proxmox/overview').expect(503);
 
     expect(res.body).toMatchObject({
       statusCode: 503,
@@ -111,9 +120,7 @@ describe('Proxmox (e2e)', () => {
     it('renvoie 200 et la fiche du conteneur', async () => {
       proxmox.getContainer.mockResolvedValueOnce(detail);
 
-      const res = await request(app.getHttpServer())
-        .get('/api/proxmox/containers/101')
-        .expect(200);
+      const res = await api.get('/api/proxmox/containers/101').expect(200);
 
       expect(res.body).toEqual(detail);
       expect(proxmox.getContainer).toHaveBeenLastCalledWith(101);
@@ -124,9 +131,7 @@ describe('Proxmox (e2e)', () => {
         new NotFoundException('Conteneur 999 introuvable sur le nœud pve-test'),
       );
 
-      const res = await request(app.getHttpServer())
-        .get('/api/proxmox/containers/999')
-        .expect(404);
+      const res = await api.get('/api/proxmox/containers/999').expect(404);
 
       expect(res.body).toMatchObject({
         statusCode: 404,
@@ -137,9 +142,7 @@ describe('Proxmox (e2e)', () => {
     it("renvoie 400 sans appeler Proxmox quand l'id n'est pas un nombre", async () => {
       proxmox.getContainer.mockClear();
 
-      await request(app.getHttpServer())
-        .get('/api/proxmox/containers/jellyfin')
-        .expect(400);
+      await api.get('/api/proxmox/containers/jellyfin').expect(400);
 
       expect(proxmox.getContainer).not.toHaveBeenCalled();
     });
@@ -149,9 +152,7 @@ describe('Proxmox (e2e)', () => {
         new ServiceUnavailableException('Proxmox injoignable'),
       );
 
-      const res = await request(app.getHttpServer())
-        .get('/api/proxmox/containers/101')
-        .expect(503);
+      const res = await api.get('/api/proxmox/containers/101').expect(503);
 
       expect(res.body).toMatchObject({
         statusCode: 503,
@@ -160,7 +161,81 @@ describe('Proxmox (e2e)', () => {
     });
   });
 
+  describe('historique des mesures', () => {
+    const points: MetricPointDto[] = [
+      {
+        time: 1_734_000_000_000,
+        cpuPercent: 4.4,
+        memory: { usedBytes: 100, totalBytes: 512 },
+        netInBytesPerSecond: 10,
+        netOutBytesPerSecond: 20,
+      },
+    ];
+
+    beforeEach(() => {
+      proxmox.getContainerMetrics.mockReset().mockResolvedValue(points);
+      proxmox.getNodeMetrics.mockReset().mockResolvedValue(points);
+    });
+
+    it('GET /api/proxmox/containers/:id/metrics transmet la période', async () => {
+      const res = await api
+        .get('/api/proxmox/containers/101/metrics?timeframe=week')
+        .expect(200);
+
+      expect(res.body).toEqual(points);
+      expect(proxmox.getContainerMetrics).toHaveBeenCalledWith(101, 'week');
+    });
+
+    it('prend la dernière heure sans paramètre timeframe', async () => {
+      await api.get('/api/proxmox/containers/101/metrics').expect(200);
+      await api.get('/api/proxmox/node/metrics').expect(200);
+
+      expect(proxmox.getContainerMetrics).toHaveBeenCalledWith(101, 'hour');
+      expect(proxmox.getNodeMetrics).toHaveBeenCalledWith('hour');
+    });
+
+    it('GET /api/proxmox/node/metrics renvoie l’historique du nœud', async () => {
+      const res = await api
+        .get('/api/proxmox/node/metrics?timeframe=day')
+        .expect(200);
+
+      expect(res.body).toEqual(points);
+      expect(proxmox.getNodeMetrics).toHaveBeenCalledWith('day');
+    });
+
+    it.each([
+      ['une période inconnue', 'month'],
+      ['une période vide', ''],
+      ['une période répétée', 'hour&timeframe=day'],
+    ])(
+      'renvoie 400 sans appeler Proxmox pour %s',
+      async (_label, timeframe) => {
+        const container = await api
+          .get(`/api/proxmox/containers/101/metrics?timeframe=${timeframe}`)
+          .expect(400);
+        await api
+          .get(`/api/proxmox/node/metrics?timeframe=${timeframe}`)
+          .expect(400);
+
+        expect(container.body).toMatchObject({
+          statusCode: 400,
+          message: 'Période inconnue : attendu hour, day, week',
+        });
+        expect(proxmox.getContainerMetrics).not.toHaveBeenCalled();
+        expect(proxmox.getNodeMetrics).not.toHaveBeenCalled();
+      },
+    );
+
+    it("renvoie 404 quand le conteneur n'existe pas sur le nœud", async () => {
+      proxmox.getContainerMetrics.mockRejectedValueOnce(
+        new NotFoundException('Conteneur 999 introuvable sur le nœud pve-test'),
+      );
+
+      await api.get('/api/proxmox/containers/999/metrics').expect(404);
+    });
+  });
+
   it("n'expose pas la route sans le préfixe /api", async () => {
-    await request(app.getHttpServer()).get('/proxmox/overview').expect(404);
+    await api.get('/proxmox/overview').expect(404);
   });
 });

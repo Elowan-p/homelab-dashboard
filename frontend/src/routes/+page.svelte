@@ -18,9 +18,9 @@
 <PageHeader title="Vue d’ensemble" />
 
 {#if proxmox.online}
-	<NodeCard node={proxmox.data} />
+	<NodeCard node={proxmox.data} cpuHistory={data.cpuHistory.node} />
 	<div class="columns">
-		<ContainerList containers={proxmox.data.containers} />
+		<ContainerList containers={proxmox.data.containers} cpuHistory={data.cpuHistory.containers} />
 		<StorageList storages={proxmox.data.storages} />
 	</div>
 {:else}

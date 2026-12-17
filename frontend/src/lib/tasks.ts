@@ -30,6 +30,10 @@ export async function waitForTask(
 		} catch {
 			return { state: 'error', message: 'Suivi impossible : le dashboard ne répond plus' };
 		}
+		// Session refusée par le backend en cours de suivi : le relais renvoie vers la page de connexion
+		if (res.redirected) {
+			return { state: 'error', message: 'Session expirée : reconnectez-vous' };
+		}
 		if (!res.ok) {
 			return { state: 'error', message: await readMessage(res) };
 		}

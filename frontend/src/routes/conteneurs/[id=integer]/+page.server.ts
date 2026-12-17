@@ -1,22 +1,31 @@
 import { API_URL } from '$app/env/private';
 import { error, fail } from '@sveltejs/kit';
-import { getContainerDetail, runContainerAction } from '#lib/server/proxmox.js';
+import { PERIOD_PARAM, periodFromParam } from '#lib/metrics.js';
+import {
+	getContainerDetail,
+	getContainerMetrics,
+	runContainerAction
+} from '#lib/server/proxmox.js';
 import { isContainerAction } from '#lib/types.js';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ fetch, params, depends }) => {
+export const load: PageServerLoad = async ({ fetch, params, url, depends }) => {
 	// Rechargé par le bouton Actualiser et le rafraîchissement automatique
 	depends('app:proxmox');
 
 	const id = Number(params.id);
-	const container = await getContainerDetail(fetch, API_URL, id);
+	const { timeframe } = periodFromParam(url.searchParams.get(PERIOD_PARAM));
+	const [container, metrics] = await Promise.all([
+		getContainerDetail(fetch, API_URL, id),
+		getContainerMetrics(fetch, API_URL, id, timeframe)
+	]);
 
 	// Un conteneur inconnu est une vraie page introuvable ; un backend en panne reste une page affichable
 	if (!container.online && container.status === 404) {
 		error(404, `Le conteneur ${id} n’existe pas sur ce nœud.`);
 	}
 
-	return { id, container, fetchedAt: new Date().toISOString() };
+	return { id, container, metrics, timeframe, fetchedAt: new Date().toISOString() };
 };
 
 // Form action : SvelteKit refuse les POST venus d'une autre origine (CSRF), et le navigateur ne parle jamais au backend

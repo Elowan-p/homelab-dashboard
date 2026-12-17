@@ -24,6 +24,10 @@ const env: Env = {
   PROXMOX_TOKEN_SECRET: 's3cret',
   PROXMOX_INSECURE_TLS: false,
   PROTECTED_VMIDS: [100],
+  AUTH_USERNAME: 'admin',
+  AUTH_PASSWORD_HASH: '$scrypt$test',
+  AUTH_JWT_SECRET: 'x'.repeat(32),
+  AUTH_SESSION_TTL: '12h',
 };
 
 const config = {
@@ -271,5 +275,54 @@ describe('ProxmoxService.getTask', () => {
     await expect(service.getTask(taskId)).rejects.toBeInstanceOf(
       BadRequestException,
     );
+  });
+});
+
+describe('ProxmoxService.getContainerMetrics', () => {
+  it('demande l’historique moyenné de la période choisie', async () => {
+    reply('', [{ vmid: 105, status: 'running' }]);
+    reply('/105/rrddata?timeframe=day&cf=AVERAGE', [
+      { time: 60, cpu: 0.1, mem: 1, maxmem: 2, netin: 3, netout: 4 },
+      { time: 120 },
+    ]);
+
+    const points = await service.getContainerMetrics(105, 'day');
+
+    expect(points).toEqual([expect.objectContaining({ cpuPercent: 10 })]);
+    agent.assertNoPendingInterceptors();
+  });
+
+  it('renvoie 404 sans lire l’historique d’un conteneur absent du nœud', async () => {
+    reply('', [{ vmid: 101, status: 'running' }]);
+
+    await expect(
+      service.getContainerMetrics(999, 'hour'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    agent.assertNoPendingInterceptors();
+  });
+});
+
+describe('ProxmoxService.getNodeMetrics', () => {
+  it('demande l’historique du nœud', async () => {
+    proxmox()
+      .intercept({
+        path: '/api2/json/nodes/pve/rrddata?timeframe=week&cf=AVERAGE',
+        method: 'GET',
+      })
+      .reply(200, {
+        data: [
+          {
+            time: 60,
+            cpu: 0.5,
+            memused: 1,
+            memtotal: 2,
+            netin: 3,
+            netout: 4,
+          },
+        ],
+      });
+
+    expect(await service.getNodeMetrics('week')).toHaveLength(1);
+    agent.assertNoPendingInterceptors();
   });
 });

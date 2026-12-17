@@ -15,6 +15,10 @@
 	--critical: #f2555a;
 	--track: #2a303c;
 
+	/* Séries des graphiques : paire vérifiée (daltonisme, contraste ≥ 3:1) sur --surface, dans chaque thème */
+	--series-1: #5b9bff;
+	--series-2: #e76624;
+
 	/* Espacements (échelle de 4 px) */
 	--space-1: 0.25rem;
 	--space-2: 0.5rem;
@@ -58,6 +62,8 @@
 		--warn: #c77800;
 		--critical: #d6363c;
 		--track: #e6e9ee;
+		--series-1: #2f6fe0;
+		--series-2: #e0601c;
 	}
 }
 

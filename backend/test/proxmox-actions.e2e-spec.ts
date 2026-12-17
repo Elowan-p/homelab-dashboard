@@ -1,7 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import {
   type Dispatcher,
@@ -11,6 +10,7 @@ import {
 } from 'undici';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { signedInAgent } from './auth.helpers.js';
 
 // Contrairement à proxmox.e2e-spec.ts, le vrai service tourne : seul Proxmox est simulé.
 // Les règles (allowedActions, PROTECTED_VMIDS=100 dans vitest.config.e2e.ts) sont donc réellement appliquées.
@@ -21,6 +21,7 @@ const UPID =
 
 describe('Actions sur les conteneurs (e2e)', () => {
   let app: INestApplication<App>;
+  let api: Awaited<ReturnType<typeof signedInAgent>>;
   let previousDispatcher: Dispatcher;
   let agent: MockAgent;
 
@@ -30,9 +31,7 @@ describe('Actions sur les conteneurs (e2e)', () => {
       .intercept({ path: LXC, method: 'GET' })
       .reply(200, { data: list });
   const post = (id: number, action: string) =>
-    request(app.getHttpServer())
-      .post(`/api/proxmox/containers/${id}/actions`)
-      .send({ action });
+    api.post(`/api/proxmox/containers/${id}/actions`).send({ action });
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -40,6 +39,7 @@ describe('Actions sur les conteneurs (e2e)', () => {
     }).compile();
     app = configureApp(moduleRef.createNestApplication({ logger: false }));
     await app.init();
+    api = await signedInAgent(app);
   });
 
   beforeEach(() => {
@@ -77,7 +77,7 @@ describe('Actions sur les conteneurs (e2e)', () => {
       ['une action inconnue', { action: 'destroy' }],
       ['un corps sans action', {}],
     ])('renvoie 400 sans appeler Proxmox pour %s', async (_label, body) => {
-      const res = await request(app.getHttpServer())
+      const res = await api
         .post('/api/proxmox/containers/105/actions')
         .send(body)
         .expect(400);
@@ -130,7 +130,7 @@ describe('Actions sur les conteneurs (e2e)', () => {
           data: { upid: UPID, status: 'stopped', exitstatus: 'OK' },
         });
 
-      const res = await request(app.getHttpServer())
+      const res = await api
         .get(`/api/proxmox/tasks/${encodeURIComponent(UPID)}`)
         .expect(200);
 
@@ -138,9 +138,7 @@ describe('Actions sur les conteneurs (e2e)', () => {
     });
 
     it('renvoie 400 pour un identifiant qui n’est pas un UPID du nœud', async () => {
-      await request(app.getHttpServer())
-        .get('/api/proxmox/tasks/pas-une-tache')
-        .expect(400);
+      await api.get('/api/proxmox/tasks/pas-une-tache').expect(400);
     });
   });
 });

@@ -8,11 +8,15 @@ export type {
 	ContainerHeaderDto,
 	ContainerSummaryDto,
 	DashboardPrefsDto,
+	LoginResponseDto,
+	MetricPointDto,
+	MetricsTimeframe,
 	MountPointDto,
 	NetworkInterfaceDto,
 	NodeHeaderDto,
 	NodeOverviewDto,
 	ServiceStatusDto,
+	SparklinePointDto,
 	StorageSummaryDto,
 	TaskStatusDto,
 	UpdateDashboardPrefsDto,
@@ -20,4 +24,10 @@ export type {
 } from '@homelab/shared';
 
 // Règles partagées, exécutées aussi côté navigateur
-export { allowedActions, CONTAINER_ACTIONS, isContainerAction } from '@homelab/shared';
+export {
+	allowedActions,
+	CONTAINER_ACTIONS,
+	isContainerAction,
+	isMetricsTimeframe,
+	METRICS_TIMEFRAMES
+} from '@homelab/shared';

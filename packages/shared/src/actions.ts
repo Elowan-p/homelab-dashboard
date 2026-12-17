@@ -1,4 +1,4 @@
-// Seul fichier du paquet exécuté au runtime : le back s'en sert pour valider, le front pour griser les boutons.
+// Exécuté au runtime (avec metrics.ts) : le back s'en sert pour valider, le front pour griser les boutons.
 // Il ne doit contenir que du TypeScript « effaçable » (pas d'enum ni de namespace), car Node retire les types sans compiler.
 
 export const CONTAINER_ACTIONS = ['start', 'shutdown', 'stop', 'reboot'] as const;

@@ -39,3 +39,8 @@ export function usageLevel(ratio: number): UsageLevel {
 	if (ratio >= 0.75) return 'warn';
 	return 'ok';
 }
+
+// Débit réseau, ex. « 1,2 Mo/s »
+export function formatRate(bytesPerSecond: number): string {
+	return `${formatBytes(bytesPerSecond)}/s`;
+}

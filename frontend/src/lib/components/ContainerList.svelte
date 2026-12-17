@@ -1,14 +1,23 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { ContainerSummaryDto } from '#lib/types.js';
+	import type { ContainerSummaryDto, SparklinePointDto } from '#lib/types.js';
 	import { formatBytes, formatPercent, formatUptime, usageRatio } from '#lib/format.js';
 	import ContainerBadge from './ContainerBadge.svelte';
+	import Sparkline from './Sparkline.svelte';
 	import UsageBar from './UsageBar.svelte';
 
-	let { containers, title = 'Conteneurs' }: { containers: ContainerSummaryDto[]; title?: string } =
-		$props();
+	interface Props {
+		containers: ContainerSummaryDto[];
+		title?: string;
+		/** CPU de la dernière heure par id : ajoute une colonne de courbes ; un id absent reste sans courbe */
+		cpuHistory?: Record<number, SparklinePointDto[]>;
+	}
+
+	let { containers, title = 'Conteneurs', cpuHistory }: Props = $props();
 
 	const runningCount = $derived(containers.filter((c) => c.running).length);
+	// Les cellules CPU, (courbe,) mémoire et uptime d'un conteneur arrêté sont fusionnées
+	const stoppedColspan = $derived(cpuHistory ? 4 : 3);
 </script>
 
 <section class="card" aria-labelledby="containers-title">
@@ -32,6 +41,9 @@
 						<th scope="col">Nom</th>
 						<th scope="col" class="num">ID</th>
 						<th scope="col">CPU</th>
+						{#if cpuHistory}
+							<th scope="col">CPU sur 1 h</th>
+						{/if}
 						<th scope="col">Mémoire</th>
 						<th scope="col" class="num">Uptime</th>
 					</tr>
@@ -54,6 +66,16 @@
 										detail={formatPercent(container.cpuPercent)}
 									/>
 								</td>
+								{#if cpuHistory}
+									<td class="trend" data-label="CPU sur 1 h">
+										{#if cpuHistory[container.id]}
+											<Sparkline
+												points={cpuHistory[container.id]}
+												label="CPU de {container.name} sur la dernière heure"
+											/>
+										{/if}
+									</td>
+								{/if}
 								<td class="metric" data-label="Mémoire">
 									<UsageBar
 										compact
@@ -68,7 +90,7 @@
 									{formatUptime(container.uptimeSeconds)}
 								</td>
 							{:else}
-								<td class="state muted" colspan="3">Arrêté</td>
+								<td class="state muted" colspan={stoppedColspan}>Arrêté</td>
 							{/if}
 						</tr>
 					{/each}
@@ -121,6 +143,10 @@
 	}
 	td.metric {
 		min-width: 9rem;
+	}
+	td.trend {
+		width: 6rem;
+		min-width: 5rem;
 	}
 
 	/* Le nom ouvre la fiche du conteneur */
@@ -181,11 +207,16 @@
 			max-width: none;
 		}
 		td.metric,
+		td.trend,
 		td.uptime,
 		td.state {
 			grid-column: 1 / -1;
 		}
+		td.trend {
+			width: auto;
+		}
 		td.metric,
+		td.trend,
 		td.uptime {
 			display: grid;
 			grid-template-columns: 4.5rem minmax(0, 1fr);

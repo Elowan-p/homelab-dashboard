@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  DefaultValuePipe,
   Get,
   HttpCode,
   HttpStatus,
@@ -9,12 +10,16 @@ import {
   ParseEnumPipe,
   ParseIntPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   CONTAINER_ACTIONS,
+  METRICS_TIMEFRAMES,
   type ContainerAction,
   type ContainerActionResultDto,
   type ContainerDetailDto,
+  type MetricPointDto,
+  type MetricsTimeframe,
   type NodeOverviewDto,
   type TaskStatusDto,
 } from '@homelab/shared';
@@ -32,6 +37,19 @@ const parseAction = new ParseEnumPipe(CONTAINER_ACTION_ENUM, {
     ),
 });
 
+const parseTimeframe = new ParseEnumPipe(
+  Object.fromEntries(METRICS_TIMEFRAMES.map((t) => [t, t])),
+  {
+    exceptionFactory: () =>
+      new BadRequestException(
+        `Période inconnue : attendu ${METRICS_TIMEFRAMES.join(', ')}`,
+      ),
+  },
+);
+
+// Sans ?timeframe, l'historique de la dernière heure
+const defaultTimeframe = new DefaultValuePipe<MetricsTimeframe>('hour');
+
 @Controller('proxmox')
 export class ProxmoxController {
   constructor(private readonly proxmox: ProxmoxService) {}
@@ -46,6 +64,23 @@ export class ProxmoxController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ContainerDetailDto> {
     return this.proxmox.getContainer(id);
+  }
+
+  @Get('containers/:id/metrics')
+  getContainerMetrics(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('timeframe', defaultTimeframe, parseTimeframe)
+    timeframe: MetricsTimeframe,
+  ): Promise<MetricPointDto[]> {
+    return this.proxmox.getContainerMetrics(id, timeframe);
+  }
+
+  @Get('node/metrics')
+  getNodeMetrics(
+    @Query('timeframe', defaultTimeframe, parseTimeframe)
+    timeframe: MetricsTimeframe,
+  ): Promise<MetricPointDto[]> {
+    return this.proxmox.getNodeMetrics(timeframe);
   }
 
   // 202 : Proxmox a accepté l'action, son résultat se suit avec GET /tasks/:taskId
